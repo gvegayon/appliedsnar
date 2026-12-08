@@ -110,7 +110,8 @@ In `statnet`, the default estimation method is based on a method proposed by [@G
 
 The idea of MC-MLE for this family of statistical models is to approximate the expectation of normalizing constant ratios using the law of large numbers. In particular, the following:
 
-\begin{align*}
+$$
+\begin{aligned}
 \frac{\kappa\left(\theta,\mathcal{Y}\right)}{\kappa\left(\theta_0,\mathcal{Y}\right)} & = 
   \frac{
     \sum_{\mathbf{y}\in\mathcal{Y}}\exp{\theta^{\text{T}}\mathbf{g}(\mathbf{y})}}{ 
@@ -133,7 +134,8 @@ The idea of MC-MLE for this family of statistical models is to approximate the e
   \exp{(\theta - \theta_0)^{\text{T}}\mathbf{g}(\mathbf{y})} %
   \right) \\
 & = \text{E}_{\theta_0}\left(\exp{(\theta - \theta_0)^{\text{T}}\mathbf{g}(\mathbf{y})} \right)
-\end{align*}
+\end{aligned}
+$$
 
 In particular, the MC-MLE algorithm uses this fact to maximize the log-likelihood ratio. Instead of maximizing the log-likelihood $l(\theta)$ directly, we maximize its difference with respect to the log-likelihood evaluated at an arbitrary value $\theta_0$. Since $l(\theta_0)$ does not depend on $\theta$, both problems have the same solution. Moreover, the MLE $\hat\theta$ is, by definition, the value with the largest log-likelihood: for any $\theta_0 \neq \hat\theta$, $l(\hat\theta) - l(\theta_0) > 0$. In other words, the objective function reaches its maximum at $\hat\theta$ and decreases as we move away from it, a concave shape, which is precisely what we need for maximum likelihood estimation (we confirm this below with the Hessian). The objective function itself can be approximated by simulating $m$ networks from the distribution with parameter $\theta_0$:
 
@@ -164,15 +166,18 @@ At the MLE, the gradient is zero, so the observed statistics match, on average, 
 
 **The Hessian.** We now differentiate the gradient with respect to $\theta_j$. Using the quotient rule:
 
-\begin{align*}
+$$
+\begin{aligned}
 \frac{\partial^2}{\partial\theta_k\partial\theta_j}\left[l(\theta) - l(\theta_0)\right] & \approx
 -\frac{\sum_{i=1}^m g_k(\mathbf{Y}_i)g_j(\mathbf{Y}_i) w_i}{\sum_{i=1}^m w_i} \\
 & \quad + \frac{\left(\sum_{i=1}^m g_k(\mathbf{Y}_i) w_i\right)\left(\sum_{i=1}^m g_j(\mathbf{Y}_i) w_i\right)}{\left(\sum_{i=1}^m w_i\right)^2}
-\end{align*}
+\end{aligned}
+$$
 
 Again, evaluating at $\theta = \theta_0$ sets all weights to one, so $\sum_i w_i = m$ and:
 
-\begin{align*}
+$$
+\begin{aligned}
 \left.\frac{\partial^2}{\partial\theta_k\partial\theta_j}\left[l(\theta) - l(\theta_0)\right]\right|_{\theta = \theta_0} & \approx
 -\frac{m\sum_{i=1}^m g_k(\mathbf{Y}_i)g_j(\mathbf{Y}_i)}{m^2} \\
 & \quad + \frac{\left(\sum_{i=1}^m g_k(\mathbf{Y}_i)\right)\left(\sum_{i=1}^m g_j(\mathbf{Y}_i)\right)}{m^2} \\
@@ -180,7 +185,8 @@ Again, evaluating at $\theta = \theta_0$ sets all weights to one, so $\sum_i w_i
   \frac{1}{m}\sum_{i=1}^m g_k(\mathbf{Y}_i)g_j(\mathbf{Y}_i) -
   \bar{g}_k\bar{g}_j
 \right],\quad \bar{g}_k \equiv \frac{1}{m}\sum_{i=1}^m g_k(\mathbf{Y}_i)
-\end{align*}
+\end{aligned}
+$$
 
 The term in brackets is the (sample) covariance between the $k$-th and $j$-th sufficient statistics of the simulated networks. Hence, the Hessian equals minus the variance-covariance matrix of the sufficient statistics under the model; equivalently, the information matrix is that variance-covariance matrix. Because a variance-covariance matrix is positive semi-definite, the Hessian is negative semi-definite, which confirms that the objective function is concave. Putting both pieces together, the Newton step used to update the parameters becomes:
 
@@ -604,26 +610,29 @@ literature sometimes describes as the Gibbs-sampler.
 In particular, the log-odds of the $ij$ tie occurring conditional on the rest of
 the network can be written as:
 
-\begin{equation}
+$$
 	\logit{\Pr{y_{ij} = 1|y_{-ij}}} = \transpose{\theta}\Delta\chng{ij},
-\end{equation}
+$$
 
 \noindent with $\chng{ij}\equiv \snamed{\mathbf{y}}{ij}^+ - \snamed{\mathbf{y}}{ij}^-$ as
 the vector of change statistics, in other words, the difference between the
 sufficient statistics when $y_{ij}=1$ and its value when $y_{ij} = 0$. To show
 this, we write the following:
 
-\begin{align*}
+$$
+\begin{aligned}
 	\Pr{y_{ij} = 1|y_{-ij}} & = %
 		\frac{\Pr{y_{ij} = 1, y_{-ij}}}{%
 			\Pr{y_{ij} = 1, y_{-ij}} + \Pr{y_{ij} = 0, y_{-ij}}} \\
 		& = \frac{\exp{\transpose{\theta}\s{\mathbf{y}}^+_{ij}}}{%
 			\exp{\transpose{\theta}\s{\mathbf{y}}^+_{ij}} + \exp{\transpose{\theta}\s{\mathbf{y}}^-_{ij}}}
-\end{align*}
+\end{aligned}
+$$
 
 Applying the logit function to the previous equation, we obtain:
 
-\begin{align*}
+$$
+\begin{aligned}
 & = \log{\frac{\exp{\transpose{\theta}\s{\mathbf{y}}^+_{ij}}}{%
 		\exp{\transpose{\theta}\s{\mathbf{y}}^+_{ij}} + %
 		\exp{\transpose{\theta}\s{\mathbf{y}}^-_{ij}}}} - %
@@ -634,12 +643,13 @@ Applying the logit function to the previous equation, we obtain:
  & = \log{\exp{\transpose{\theta}\s{\mathbf{y}}^+_{ij}}} - \log{\exp{\transpose{\theta}\s{\mathbf{y}}^-_{ij}}} \\
  & = \transpose{\theta}\left(\s{\mathbf{y}}^+_{ij} - \s{\mathbf{y}}^-_{ij}\right) \\
  & = \transpose{\theta}\Delta\chng{ij}
-\end{align*}
+\end{aligned}
+$$
 \noindent Therefore, the conditional probability of the tie $y_{ij}$ occurring can be written as:
 
-\begin{equation}
+$$
 	\Pr{y_{ij} = 1|y_{-ij}} = \frac{1}{1 + \exp{-\transpose{\theta}\Delta\chng{ij}}}
-\end{equation}
+$$
 
 \noindent i.e., a logistic probability.
 

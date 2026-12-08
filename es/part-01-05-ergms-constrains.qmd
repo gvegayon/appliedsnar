@@ -203,10 +203,12 @@ una red bipartita, necesitamos dos restricciones:
 Los términos offset correspondientes para este modelo son: `nodematch("is.actor") ~ -Inf`,
 y `nodeocov("isnot.actor") ~ -Inf`. Matemáticamente:
 
-\begin{align*}
+$$
+\begin{aligned}
 \text{NodeMatch(x = "is.actor")} &= \sum_{i<j} y_{ij}\mathbb{1}\left(x_i = x_j\right) \\
 \text{NodeOCov(x = "isnot.actor")} &= \sum_{i} x_i \times \sum_{j<i} y_{ij} 
-\end{align*}
+\end{aligned}
+$$
 
 En otras palabras, estamos estableciendo que los vínculos entre nodos de la misma clase están
 prohibidos, y los vínculos salientes están prohibidos para las entidades. Creemos los

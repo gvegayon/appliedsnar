@@ -15,6 +15,8 @@ description: "Notas de versión y registro de cambios de Ciencia de Redes Aplica
 
 - Capítulo de poder estadístico (versión en inglés): nuevo ejemplo de poder y tamaño de muestra para un coeficiente de regresión lineal, y nueva sección sobre poder y tamaño de muestra para estimadores de máxima verosimilitud, con un ejemplo para regresión logística. La traducción al español de estas secciones está pendiente.
 
+- Las ecuaciones ahora se muestran en el PDF generado con Typst: los entornos `align*`/`equation` sin `$$`, que Typst omitía, ahora usan `$$` (con `aligned`), y las barras condicionales basadas en `\vphantom` se reemplazaron por `\middle|`.
+
 ## Versión 2026.02.18
 
 - Corrección en la sección derivando el ERGM diádico-independiente.

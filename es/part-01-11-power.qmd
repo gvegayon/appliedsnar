@@ -297,10 +297,12 @@ predict(power_model, newdata = data.frame(power = .8), type = "response") |>
 Ahora, en lugar de mirar un resultado dicotómico, evaluemos qué pasa si 
 la variable es continua. Los efectos que estamos interesados en identificar son el efecto ego y alter, $\gamma_{ego}$ y $\gamma_{alter}$, respectivamente. Además, el proceso de generación de datos es
 
-\begin{align*}
+$$
+\begin{aligned}
 y_{itg} & = \alpha_i + \kappa_g + X_i\beta + \varepsilon_{itg} \\
 y_{itg} & = \alpha_i + \kappa_g + X_i\beta + D_{i}^{ego}\gamma_{ego} + D_i^{alter}\gamma_{alter} + \varepsilon_{itg}
-\end{align*}
+\end{aligned}
+$$
 
 Donde $D_i^{ego/alter}$ es una variable indicadora. Aquí, el comportamiento de ego y alter están correlacionados a través de un efecto fijo. En otras palabras,
 dentro de cada grupo, estamos asumiendo que hay una prevalencia basal compartida del

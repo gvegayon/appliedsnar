@@ -35,50 +35,58 @@ Let's imagine we are preparing a study in which we would like to estimate the pr
 
 The key here is to think about a simple rejection rule. Again, power is the probability of **rejecting the null** given that **the alternative is true**. So, to write down the equation, we need to think about acceptance and rejection regions. Let $\hat p$ be our estimate for the population parameter, furthermore, $\hat p = n^{-1}\sum_i y_i$. Our test statistic can be--and will be, most of the cases--standardized to leverage the law of large numbers; under the null, we write the following:
 
-\begin{align*}
+$$
+\begin{aligned}
 \mathbb{E}(\hat p) & = p_0 \\
 \mathbf{Var}(\hat p) & = \sqrt{p_0(1-p_0)/n}
-\end{align*}
+\end{aligned}
+$$
 
 Therefore, the statistic:
 
-\begin{equation*}
+$$
 \frac{\hat p - p_0}{\sqrt{p_0(1-p_0)/n}} = \frac{\sqrt{n}(\hat p - p_0)}{\sqrt{p_0(1-p_0)}} \sim \text{N}(0, 1)
-\end{equation*}
+$$
 
 Since the statistic is normally distributed, we can then say when we will reject the null. For this case, that depends on the critical value, which most of the time is defined in terms of the type I error rate. Formally, we reject the null if
 
-\begin{equation*}
+$$
 \frac{\sqrt{n}(\hat p - p_0)}{\sqrt{p_0(1-p_0)}} > Z_{1-\alpha/2}
-\end{equation*}
+$$
 
 This is equivalent to saying that the **test statistic fell into the rejection region**. With this in hand, we can now write out the equation that we will be using for calculating the sample size. Going back to the definition of power:
 
-\begin{align*}
+$$
+\begin{aligned}
 \Pr{(\text{Reject H0}|\text{H1 is true})} & = 1-\beta \\
-\Pr{\left(\frac{\sqrt{n}(\hat p - p_0)}{\sqrt{p_0(1-p_0)}} > Z_{1-\alpha/2}\right.\left|\vphantom{\frac{1}{2}}p = p_1\right)} & = 1 - \beta
-\end{align*}
+\Pr{\left(\frac{\sqrt{n}(\hat p - p_0)}{\sqrt{p_0(1-p_0)}} > Z_{1-\alpha/2}\;\middle|\;p = p_1\right)} & = 1 - \beta
+\end{aligned}
+$$
 
 Observe that we cannot compute the power for all $p\neq p_0$; instead, we look at a given parameter value. A good idea is to start from one previously known or identified in other studies. The key idea here is to be able to manipulate the argument of the probability to turn it into a known distribution, for example, the normal distribution:
 
 For a given Type I of 0.05 and power of 0.8, the required sample size can be computed as follows:
 
-\begin{align*}
-1 - \beta & = \Pr{\left(\frac{\sqrt{n}(\hat p - p_0)}{\sqrt{p_0(1-p_0)}} > Z_{1-\alpha/2}\right.\left|\vphantom{\frac{1}{2}}p = p_1\right)} \\
-& = \Pr{\left(\frac{\sqrt{n}(\hat p - p_0)}{\sqrt{p_0(1-p_0)}} < Z_{\alpha/2}\right.\left|\vphantom{\frac{1}{2}}p = p_1\right)} \\
-& = \Pr{\left(\frac{\sqrt{n}(\hat p - p_0)}{\sqrt{p_1(1-p_1)}} < \frac{Z_{\alpha/2}\sqrt{p_0(1-p_0)}}{\sqrt{p_1(1-p_1)}}\right.\left|\vphantom{\frac{1}{2}}p = p_1\right)} \\
-& = \Pr{\left(\frac{\sqrt{n}(\hat p - p_0 + p_0 - p_1)}{\sqrt{p_1(1-p_1)}} < \frac{Z_{\alpha/2}\sqrt{p_0(1-p_0)} + \sqrt{n}(p_0 - p_1)}{\sqrt{p_1(1-p_1)}}\right.\left|\vphantom{\frac{1}{2}}p = p_1\right)} \\
-& = \Pr{\left(\frac{\sqrt{n}(\hat p - p_1)}{\sqrt{p_1(1-p_1)}} < \frac{Z_{\alpha/2}\sqrt{p_0(1-p_0)} + \sqrt{n}(p_0 - p_1)}{\sqrt{p_1(1-p_1)}}\right.\left|\vphantom{\frac{1}{2}}p = p_1\right)} \\
-& = \Phi\left(\frac{Z_{\alpha/2}\sqrt{p_0(1-p_0)} + \sqrt{n}(p_0 - p_1)}{\sqrt{p_1(1-p_1)}}\right.\left|\vphantom{\frac{1}{2}}p = p_1\right) \\
-\end{align*}
+$$
+\begin{aligned}
+1 - \beta & = \Pr{\left(\frac{\sqrt{n}(\hat p - p_0)}{\sqrt{p_0(1-p_0)}} > Z_{1-\alpha/2}\;\middle|\;p = p_1\right)} \\
+& = \Pr{\left(\frac{\sqrt{n}(\hat p - p_0)}{\sqrt{p_0(1-p_0)}} < Z_{\alpha/2}\;\middle|\;p = p_1\right)} \\
+& = \Pr{\left(\frac{\sqrt{n}(\hat p - p_0)}{\sqrt{p_1(1-p_1)}} < \frac{Z_{\alpha/2}\sqrt{p_0(1-p_0)}}{\sqrt{p_1(1-p_1)}}\;\middle|\;p = p_1\right)} \\
+& = \Pr{\left(\frac{\sqrt{n}(\hat p - p_0 + p_0 - p_1)}{\sqrt{p_1(1-p_1)}} < \frac{Z_{\alpha/2}\sqrt{p_0(1-p_0)} + \sqrt{n}(p_0 - p_1)}{\sqrt{p_1(1-p_1)}}\;\middle|\;p = p_1\right)} \\
+& = \Pr{\left(\frac{\sqrt{n}(\hat p - p_1)}{\sqrt{p_1(1-p_1)}} < \frac{Z_{\alpha/2}\sqrt{p_0(1-p_0)} + \sqrt{n}(p_0 - p_1)}{\sqrt{p_1(1-p_1)}}\;\middle|\;p = p_1\right)} \\
+& = \Phi\left(\frac{Z_{\alpha/2}\sqrt{p_0(1-p_0)} + \sqrt{n}(p_0 - p_1)}{\sqrt{p_1(1-p_1)}}\;\middle|\;p = p_1\right) \\
+\end{aligned}
+$$
 
 The last equality follows from the quantity $\frac{\sqrt{n}(\hat p - p_1)}{\sqrt{p_1(1-p_1)}}$ distributing standard normal. We can now take the inverse of the cumulative distribution function (cdf) to isolate the sample size $n$:
 
-\begin{align*}
+$$
+\begin{aligned}
 \Phi^{-1}(1 - \beta)& = \frac{Z_{\alpha/2}\sqrt{p_0(1-p_0)} + \sqrt{n}(p_0 - p_1)}{\sqrt{p_1(1-p_1)}} \\
 Z_{1-\beta}\sqrt{p_1(1-p_1)}& = Z_{\alpha/2}\sqrt{p_0(1-p_0)} + \sqrt{n}(p_0 - p_1) \\
 \frac{\left(Z_{1-\beta}\sqrt{p_1(1-p_1)} - Z_{\alpha/2}\sqrt{p_0(1-p_0)}\right)^2}{(p_0 - p_1)^2}& = n \\
-\end{align*}
+\end{aligned}
+$$
 
 Therefore, for the parameters $(1-\beta, \alpha, p_0, p_1) = (0.8, 0.05, 0.5, 0.6)$, the required sample size is 193.8473 $\sim$ 194.
 
@@ -184,15 +192,15 @@ As a final comment for this example, remember that the more simulations the bett
 
 Let's now move to a model that we use all the time: linear regression. Imagine we are planning a study in which we want to know whether a continuous exposure $x$ (for example, an individual's degree centrality) affects an outcome $y$. We assume the following data generating process:
 
-\begin{equation*}
+$$
 y_i = \beta_0 + \beta_1 x_i + \varepsilon_i,\quad \varepsilon_i \sim \text{N}(0, \sigma^2),\quad x_i \sim \text{N}(0, \sigma_x^2)
-\end{equation*}
+$$
 
 Our hypotheses are
 
-\begin{equation*}
+$$
 H_0: \beta_1 = 0 \quad\text{vs}\quad H_1: \beta_1 = \beta_1^* = 2
-\end{equation*}
+$$
 
 As before, we cannot compute power for every value of $\beta_1 \neq 0$; we pick one, here $\beta_1^* = 2$. We also need to make an educated guess about the remaining parameters, which we will set to $\sigma = 10$ (the residual standard deviation) and $\sigma_x = 1$. The goal is to find the sample size $n$ needed to achieve 80% power with $\alpha = 0.05$.
 
@@ -200,38 +208,42 @@ As before, we cannot compute power for every value of $\beta_1 \neq 0$; we pick 
 
 From the ordinary least squares (OLS) theory, the estimator $\hat\beta_1$ is unbiased and, conditional on $x$, its variance is
 
-\begin{equation*}
+$$
 \mathbf{Var}(\hat \beta_1) = \frac{\sigma^2}{\sum_i (x_i - \bar x)^2} \approx \frac{\sigma^2}{n\sigma_x^2}
-\end{equation*}
+$$
 
 where the approximation follows from $\sum_i (x_i - \bar x)^2 \approx n\sigma_x^2$. The test statistic for the null hypothesis is the familiar Wald (or t) statistic, which, for large $n$, is approximately normal:
 
-\begin{equation*}
+$$
 T = \frac{\hat\beta_1 - 0}{\sqrt{\mathbf{Var}(\hat\beta_1)}} = \frac{\sqrt{n}\sigma_x\hat\beta_1}{\sigma}
-\end{equation*}
+$$
 
 We reject the null if $|T| > Z_{1-\alpha/2}$. Under the alternative, $\hat\beta_1$ is centered at $\beta_1^*$, so $T$ is no longer centered at zero but at
 
-\begin{equation*}
+$$
 \delta = \mathbb{E}(T|\beta_1 = \beta_1^*) = \frac{\sqrt{n}\sigma_x\beta_1^*}{\sigma}
-\end{equation*}
+$$
 
 This is, $T - \delta \sim \text{N}(0, 1)$ under $H_1$. With this in hand, we can write the power function:
 
-\begin{align*}
-1 - \beta & = \Pr{\left(|T| > Z_{1-\alpha/2}\right.\left|\vphantom{\frac{1}{2}}\beta_1 = \beta_1^*\right)} \\
-& = \Pr{\left(T > Z_{1-\alpha/2}\right.\left|\vphantom{\frac{1}{2}}\beta_1 = \beta_1^*\right)} + \Pr{\left(T < -Z_{1-\alpha/2}\right.\left|\vphantom{\frac{1}{2}}\beta_1 = \beta_1^*\right)} \\
-& = \Pr{\left(T - \delta > Z_{1-\alpha/2} - \delta\right.\left|\vphantom{\frac{1}{2}}\beta_1 = \beta_1^*\right)} + \Pr{\left(T - \delta < -Z_{1-\alpha/2} - \delta\right.\left|\vphantom{\frac{1}{2}}\beta_1 = \beta_1^*\right)} \\
+$$
+\begin{aligned}
+1 - \beta & = \Pr{\left(|T| > Z_{1-\alpha/2}\;\middle|\;\beta_1 = \beta_1^*\right)} \\
+& = \Pr{\left(T > Z_{1-\alpha/2}\;\middle|\;\beta_1 = \beta_1^*\right)} + \Pr{\left(T < -Z_{1-\alpha/2}\;\middle|\;\beta_1 = \beta_1^*\right)} \\
+& = \Pr{\left(T - \delta > Z_{1-\alpha/2} - \delta\;\middle|\;\beta_1 = \beta_1^*\right)} + \Pr{\left(T - \delta < -Z_{1-\alpha/2} - \delta\;\middle|\;\beta_1 = \beta_1^*\right)} \\
 & = 1 - \Phi\left(Z_{1-\alpha/2} - \delta\right) + \Phi\left(-Z_{1-\alpha/2} - \delta\right) \\
 & \approx \Phi\left(\delta - Z_{1-\alpha/2}\right)
-\end{align*}
+\end{aligned}
+$$
 
 The last approximation follows from the second term, the probability of rejecting in the "wrong" direction, being negligible when $\beta_1^* > 0$ (for our parameters, it is smaller than $10^{-7}$). Taking the inverse of the cdf and solving for $n$:
 
-\begin{align*}
+$$
+\begin{aligned}
 Z_{1-\beta} & = \frac{\sqrt{n}\sigma_x\beta_1^*}{\sigma} - Z_{1-\alpha/2} \\
 n & = \frac{\left(Z_{1-\alpha/2} + Z_{1-\beta}\right)^2\sigma^2}{(\beta_1^*)^2\sigma_x^2}
-\end{align*}
+\end{aligned}
+$$
 
 Observe that the sample size depends on the effect size only through the ratio $\beta_1^*\sigma_x/\sigma$, a signal-to-noise ratio. Doubling the residual standard deviation, for instance, requires four times the sample size. Let's compute this in R:
 
@@ -357,9 +369,9 @@ The advantage of the simulation approach is that it extends to any model with li
 
 Examples 1 and 3 share the same structure: an estimator that is (approximately) normally distributed, a Wald-type test statistic, and a rejection region defined by the standard normal quantiles. We can generalize this to any parameter estimated by maximum likelihood. Let $\theta$ be a scalar parameter and consider the hypotheses
 
-\begin{equation*}
+$$
 H_0: \theta = 0 \quad\text{vs}\quad H_1: \theta = \theta^*
-\end{equation*}
+$$
 
 where $\theta^*$ is the true value of the parameter under the alternative. As in the previous examples, we must pick a specific value for $\theta^*$, ideally one informed by previous studies.
 
@@ -367,21 +379,21 @@ where $\theta^*$ is the true value of the parameter under the alternative. As in
 
 From maximum likelihood theory, with $n$ independent observations, the maximum likelihood estimator (MLE) $\hat\theta$ is approximately normal, centered at the true parameter value, and with variance
 
-\begin{equation*}
+$$
 \sigma^2 \equiv \mathbf{Var}(\hat\theta) \approx \left(n\, I(\theta^*)\right)^{-1}
-\end{equation*}
+$$
 
 where $I(\theta)$ is the Fisher information of a single observation, this is, minus the expected value of the second derivative of the log-likelihood. The test statistic for the null hypothesis is
 
-\begin{equation*}
+$$
 t_n = \frac{\hat\theta - 0}{\sigma}
-\end{equation*}
+$$
 
 The key observation is that, under $H_1$, $t_n$ is **not** centered at zero. Since $\hat\theta$ is centered at $\theta^*$, we have
 
-\begin{equation*}
+$$
 t_n \sim \text{N}\left(\frac{\theta^*}{\sigma}, 1\right)\quad\text{under } H_1
-\end{equation*}
+$$
 
 or equivalently, $(\hat\theta - \theta^*)/\sigma \sim \text{N}(0, 1)$.
 
@@ -389,24 +401,26 @@ or equivalently, $(\hat\theta - \theta^*)/\sigma \sim \text{N}(0, 1)$.
 
 For a two-sided test with type I error $\alpha$, we reject the null if the test statistic falls in the rejection region
 
-\begin{equation*}
+$$
 R = \left\{t_n < Z_{\alpha/2}\right\} \cup \left\{t_n > Z_{1-\alpha/2}\right\}
-\end{equation*}
+$$
 
 Recall that the type II error is $\beta = \Pr{(\text{Accept H0}|\text{H1 is true})}$, so power is the probability that the test statistic falls in the rejection region when the alternative is true:
 
-\begin{align*}
-1 - \beta & = \Pr{\left(t_n \in R\right.\left|\vphantom{\frac{1}{2}}\theta = \theta^*\right)} \\
-& = \Pr{\left(t_n < Z_{\alpha/2}\right.\left|\vphantom{\frac{1}{2}}\theta = \theta^*\right)} + \Pr{\left(t_n > Z_{1-\alpha/2}\right.\left|\vphantom{\frac{1}{2}}\theta = \theta^*\right)} \\
-& = \Pr{\left(\frac{\hat\theta - \theta^*}{\sigma} < Z_{\alpha/2} - \frac{\theta^*}{\sigma}\right.\left|\vphantom{\frac{1}{2}}\theta = \theta^*\right)} + \Pr{\left(\frac{\hat\theta - \theta^*}{\sigma} > Z_{1-\alpha/2} - \frac{\theta^*}{\sigma}\right.\left|\vphantom{\frac{1}{2}}\theta = \theta^*\right)} \\
+$$
+\begin{aligned}
+1 - \beta & = \Pr{\left(t_n \in R\;\middle|\;\theta = \theta^*\right)} \\
+& = \Pr{\left(t_n < Z_{\alpha/2}\;\middle|\;\theta = \theta^*\right)} + \Pr{\left(t_n > Z_{1-\alpha/2}\;\middle|\;\theta = \theta^*\right)} \\
+& = \Pr{\left(\frac{\hat\theta - \theta^*}{\sigma} < Z_{\alpha/2} - \frac{\theta^*}{\sigma}\;\middle|\;\theta = \theta^*\right)} + \Pr{\left(\frac{\hat\theta - \theta^*}{\sigma} > Z_{1-\alpha/2} - \frac{\theta^*}{\sigma}\;\middle|\;\theta = \theta^*\right)} \\
 & = \Phi\left(Z_{\alpha/2} - \frac{\theta^*}{\sigma}\right) + 1 - \Phi\left(Z_{1-\alpha/2} - \frac{\theta^*}{\sigma}\right)
-\end{align*}
+\end{aligned}
+$$
 
 Notice that, unlike under the null, the two tails are **not** symmetric: because $t_n$ is centered at $\theta^*/\sigma$, the probability of rejecting in each direction differs. If $\theta^* > 0$, the first term (rejecting because $t_n$ is "too negative") is close to zero, so
 
-\begin{equation*}
+$$
 1 - \beta \approx 1 - \Phi\left(Z_{1-\alpha/2} - \frac{\theta^*}{\sigma}\right) = \Phi\left(\frac{\theta^*}{\sigma} - Z_{1-\alpha/2}\right)
-\end{equation*}
+$$
 
 (If $\theta^* < 0$, the second term is the negligible one, and the same derivation applies with $|\theta^*|$ in place of $\theta^*$.)
 
@@ -414,17 +428,19 @@ Notice that, unlike under the null, the two tails are **not** symmetric: because
 
 Taking the inverse of the cdf on both sides and replacing $\sigma = \left(n\, I(\theta^*)\right)^{-1/2}$:
 
-\begin{align*}
+$$
+\begin{aligned}
 \frac{\theta^*}{\sigma} - Z_{1-\alpha/2} & = Z_{1-\beta} \\
 \theta^* \sqrt{n}\sqrt{I(\theta^*)} & = Z_{1-\alpha/2} + Z_{1-\beta} \\
 n\, I(\theta^*) & = \frac{\left(Z_{1-\alpha/2} + Z_{1-\beta}\right)^2}{(\theta^*)^2}
-\end{align*}
+\end{aligned}
+$$
 
 Observe that the quantile for the type II error is $Z_{1-\beta}$, not $Z_{1-\beta/2}$, since only one tail matters under the alternative. Solving for $n$, we obtain the required sample size:
 
-\begin{equation*}
+$$
 \boxed{n = \frac{I(\theta^*)^{-1}}{(\theta^*)^2}\left(Z_{1-\alpha/2} + Z_{1-\beta}\right)^2}
-\end{equation*}
+$$
 
 The formula is intuitive: the larger the effect size $\theta^*$ or the information each observation carries about the parameter, the fewer observations we need. When the model has more than one parameter, as in most regression models, and we are testing the $k$-th one, $I(\theta^*)^{-1}$ is replaced by the $k$-th diagonal element of the inverse of the information matrix, $\left[I(\theta^*)^{-1}\right]_{kk}$. This accounts for the information lost by having to estimate the other parameters.
 
@@ -468,15 +484,15 @@ n_analytic
 
 At the end of Example 3, we mentioned that deriving the power for a logistic regression is harder than for a linear regression. With the general formula, the only thing we need is the Fisher information. Consider the model
 
-\begin{equation*}
+$$
 \text{logit}\left(\Pr{(y_i = 1)}\right) = \beta_0 + \beta_1 x_i,\quad x_i \sim \text{N}(0, 1)
-\end{equation*}
+$$
 
 with $(\beta_0, \beta_1) = (-1, 0.3)$, and suppose we want to test $H_0: \beta_1 = 0$. The information matrix of a single observation for the logistic regression is
 
-\begin{equation*}
+$$
 I(\beta) = \mathbb{E}\left[p_i(1 - p_i)\, \mathbf{x}_i\mathbf{x}_i^{\text{T}}\right],\quad p_i = \text{logit}^{-1}(\beta_0 + \beta_1 x_i),\quad \mathbf{x}_i = (1, x_i)^{\text{T}}
-\end{equation*}
+$$
 
 This expectation has no closed form, but we can approximate it by drawing many values of $x$ (Monte Carlo integration). Since the model has two parameters, we use the second diagonal element of the inverse of the information matrix:
 

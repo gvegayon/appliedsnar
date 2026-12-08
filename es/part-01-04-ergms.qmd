@@ -110,7 +110,8 @@ En `statnet`, el método de estimación predeterminado se basa en un método pro
 
 La idea del MC-MLE para esta familia de modelos estadísticos es aproximar la expectativa de las razones de constantes normalizadoras usando la ley de los grandes números. En particular, lo siguiente:
 
-\begin{align*}
+$$
+\begin{aligned}
 \frac{\kappa\left(\theta,\mathcal{Y}\right)}{\kappa\left(\theta_0,\mathcal{Y}\right)} & = 
   \frac{
     \sum_{\mathbf{y}\in\mathcal{Y}}\exp{\theta^{\text{T}}\mathbf{g}(\mathbf{y})}}{ 
@@ -133,7 +134,8 @@ La idea del MC-MLE para esta familia de modelos estadísticos es aproximar la ex
   \exp{(\theta - \theta_0)^{\text{T}}\mathbf{g}(\mathbf{y})} %
   \right) \\
 & = \text{E}_{\theta_0}\left(\exp{(\theta - \theta_0)^{\text{T}}\mathbf{g}(\mathbf{y})} \right)
-\end{align*}
+\end{aligned}
+$$
 
 En particular, el algoritmo MC-MLE usa este hecho para maximizar la razón de log-verosimilitud. En lugar de maximizar la log-verosimilitud $l(\theta)$ directamente, maximizamos su diferencia con respecto a la log-verosimilitud evaluada en un valor arbitrario $\theta_0$. Como $l(\theta_0)$ no depende de $\theta$, ambos problemas tienen la misma solución. Además, el estimador de máxima verosimilitud $\hat\theta$ es, por definición, el valor con la mayor log-verosimilitud: para cualquier $\theta_0 \neq \hat\theta$, $l(\hat\theta) - l(\theta_0) > 0$. En otras palabras, la función objetivo alcanza su máximo en $\hat\theta$ y decrece a medida que nos alejamos de él, una forma cóncava, que es precisamente lo que necesitamos para la estimación por máxima verosimilitud (lo confirmamos más abajo con la Hessiana). La función objetivo misma puede aproximarse simulando $m$ redes de la distribución con parámetro $\theta_0$:
 
@@ -164,15 +166,18 @@ En el estimador de máxima verosimilitud, el gradiente es cero, por lo que los e
 
 **La Hessiana.** Ahora derivamos el gradiente con respecto a $\theta_j$. Usando la regla del cociente:
 
-\begin{align*}
+$$
+\begin{aligned}
 \frac{\partial^2}{\partial\theta_k\partial\theta_j}\left[l(\theta) - l(\theta_0)\right] & \approx
 -\frac{\sum_{i=1}^m g_k(\mathbf{Y}_i)g_j(\mathbf{Y}_i) w_i}{\sum_{i=1}^m w_i} \\
 & \quad + \frac{\left(\sum_{i=1}^m g_k(\mathbf{Y}_i) w_i\right)\left(\sum_{i=1}^m g_j(\mathbf{Y}_i) w_i\right)}{\left(\sum_{i=1}^m w_i\right)^2}
-\end{align*}
+\end{aligned}
+$$
 
 Nuevamente, evaluar en $\theta = \theta_0$ hace que todos los pesos sean uno, de modo que $\sum_i w_i = m$ y:
 
-\begin{align*}
+$$
+\begin{aligned}
 \left.\frac{\partial^2}{\partial\theta_k\partial\theta_j}\left[l(\theta) - l(\theta_0)\right]\right|_{\theta = \theta_0} & \approx
 -\frac{m\sum_{i=1}^m g_k(\mathbf{Y}_i)g_j(\mathbf{Y}_i)}{m^2} \\
 & \quad + \frac{\left(\sum_{i=1}^m g_k(\mathbf{Y}_i)\right)\left(\sum_{i=1}^m g_j(\mathbf{Y}_i)\right)}{m^2} \\
@@ -180,7 +185,8 @@ Nuevamente, evaluar en $\theta = \theta_0$ hace que todos los pesos sean uno, de
   \frac{1}{m}\sum_{i=1}^m g_k(\mathbf{Y}_i)g_j(\mathbf{Y}_i) -
   \bar{g}_k\bar{g}_j
 \right],\quad \bar{g}_k \equiv \frac{1}{m}\sum_{i=1}^m g_k(\mathbf{Y}_i)
-\end{align*}
+\end{aligned}
+$$
 
 El término entre corchetes es la covarianza (muestral) entre el $k$-ésimo y el $j$-ésimo estadístico suficiente de las redes simuladas. Por lo tanto, la Hessiana es igual a menos la matriz de varianzas y covarianzas de los estadísticos suficientes bajo el modelo; equivalentemente, la matriz de información es esa matriz de varianzas y covarianzas. Como una matriz de varianzas y covarianzas es semidefinida positiva, la Hessiana es semidefinida negativa, lo que confirma que la función objetivo es cóncava. Juntando ambas piezas, el paso de Newton usado para actualizar los parámetros queda:
 
@@ -600,26 +606,29 @@ la literatura a veces describe como el muestreador de Gibbs.
 En particular, las log-odds del vínculo $ij$ ocurriendo condicional en el resto de
 la red pueden escribirse como:
 
-\begin{equation}
+$$
 	\logit{\Pr{y_{ij} = 1|y_{-ij}}} = \transpose{\theta}\Delta\chng{ij},
-\end{equation}
+$$
 
 \noindent con $\chng{ij}\equiv \snamed{\mathbf{y}}{ij}^+ - \snamed{\mathbf{y}}{ij}^-$ como
 el vector de estadísticas de cambio, en otras palabras, la diferencia entre las
 estadísticas suficientes cuando $y_{ij}=1$ y su valor cuando $y_{ij} = 0$. Para mostrar
 esto, escribimos lo siguiente:
 
-\begin{align*}
+$$
+\begin{aligned}
 	\Pr{y_{ij} = 1|y_{-ij}} & = %
 		\frac{\Pr{y_{ij} = 1, y_{-ij}}}{%
 			\Pr{y_{ij} = 1, y_{-ij}} + \Pr{y_{ij} = 0, y_{-ij}}} \\
 		& = \frac{\exp{\transpose{\theta}\s{\mathbf{y}}^+_{ij}}}{%
 			\exp{\transpose{\theta}\s{\mathbf{y}}^+_{ij}} + \exp{\transpose{\theta}\s{\mathbf{y}}^-_{ij}}}
-\end{align*}
+\end{aligned}
+$$
 
 Aplicando la función logit a la ecuación anterior, obtenemos:
 
-\begin{align*}
+$$
+\begin{aligned}
 & = \log{\frac{\exp{\transpose{\theta}\s{\mathbf{y}}^+_{ij}}}{%
 		\exp{\transpose{\theta}\s{\mathbf{y}}^+_{ij}} + %
 		\exp{\transpose{\theta}\s{\mathbf{y}}^-_{ij}}}} - %
@@ -630,12 +639,13 @@ Aplicando la función logit a la ecuación anterior, obtenemos:
  & = \log{\exp{\transpose{\theta}\s{\mathbf{y}}^+_{ij}}} - \log{\exp{\transpose{\theta}\s{\mathbf{y}}^-_{ij}}} \\
  & = \transpose{\theta}\left(\s{\mathbf{y}}^+_{ij} - \s{\mathbf{y}}^-_{ij}\right) \\
  & = \transpose{\theta}\Delta\chng{ij}
-\end{align*}
+\end{aligned}
+$$
 \noindent Por lo tanto, la probabilidad condicional de que el vínculo $y_{ij}$ ocurra puede escribirse como:
 
-\begin{equation}
+$$
 	\Pr{y_{ij} = 1|y_{-ij}} = \frac{1}{1 + \exp{-\transpose{\theta}\Delta\chng{ij}}}
-\end{equation}
+$$
 
 \noindent es decir, una probabilidad logística.
 

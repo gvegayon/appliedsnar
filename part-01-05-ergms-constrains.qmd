@@ -198,10 +198,12 @@ a bipartite network, we need two constraints:
 The corresponding offset terms for this model are: `nodematch("is.actor") ~ -Inf`,
 and `nodeocov("isnot.actor") ~ -Inf`. Mathematically:
 
-\begin{align*}
+$$
+\begin{aligned}
 \text{NodeMatch(x = "is.actor")} &= \sum_{i<j} y_{ij}\mathbb{1}\left(x_i = x_j\right) \\
 \text{NodeOCov(x = "isnot.actor")} &= \sum_{i} x_i \times \sum_{j<i} y_{ij} 
-\end{align*}
+\end{aligned}
+$$
 
 In other words, we are setting that ties between nodes of the same class are
 forbidden, and outgoing ties are forbidden for entities. Let's create the
