@@ -1,10 +1,22 @@
 ---
 date: 2026-02-18
-date-modified: 2026-02-18
+date-modified: 2026-12-07
 description: "Release notes and change log for Applied Network Science with R, listing what changed in each version of the book."
 ---
 
 # News
+
+## Version 2026.12.07
+
+- ERGM chapter: expanded the MC-MLE section with
+  - a note on why maximizing $l(\theta) - l(\theta_0)$ is equivalent to maximizing the log-likelihood and why the objective function is concave;
+  - a new subsection deriving the gradient (score) and the Hessian of the MC-MLE objective function, showing that, evaluated at $\theta = \theta_0$, the gradient is the observed minus the mean simulated sufficient statistics and the Hessian is minus their variance-covariance matrix, and the resulting Newton step;
+  - fixed a misplaced brace in the approximated log-likelihood ratio equation.
+
+- Power chapter:
+  - Fixed the order of the elements in the contingency table of error types.
+  - New Example 3: power and sample size for a linear regression coefficient, with analytical and simulation-based solutions.
+  - New section on power and sample size for maximum likelihood estimators ($H_0: \theta = 0$ vs $H_1: \theta = \theta^*$), including the general formula $n = I(\theta^*)^{-1}(Z_{1-\alpha/2} + Z_{1-\beta})^2/(\theta^*)^2$, a revisit of the linear regression example, and a new example for a logistic regression coefficient.
 
 ## Version 2026.02.18
 

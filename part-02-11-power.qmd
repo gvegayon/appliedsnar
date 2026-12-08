@@ -179,3 +179,353 @@ predict(power_model, newdata = data.frame(power = .8), type = "response") |>
 According to our simulation study, the closest to our 80% power is using a sample size equal to 193, which is very close to the analytical solution of 194. 
 
 As a final comment for this example, remember that the more simulations the better.
+
+## Example 3: Power for a linear regression coefficient
+
+Let's now move to a model that we use all the time: linear regression. Imagine we are planning a study in which we want to know whether a continuous exposure $x$ (for example, an individual's degree centrality) affects an outcome $y$. We assume the following data generating process:
+
+\begin{equation*}
+y_i = \beta_0 + \beta_1 x_i + \varepsilon_i,\quad \varepsilon_i \sim \text{N}(0, \sigma^2),\quad x_i \sim \text{N}(0, \sigma_x^2)
+\end{equation*}
+
+Our hypotheses are
+
+\begin{equation*}
+H_0: \beta_1 = 0 \quad\text{vs}\quad H_1: \beta_1 = \beta_1^* = 2
+\end{equation*}
+
+As before, we cannot compute power for every value of $\beta_1 \neq 0$; we pick one, here $\beta_1^* = 2$. We also need to make an educated guess about the remaining parameters, which we will set to $\sigma = 10$ (the residual standard deviation) and $\sigma_x = 1$. The goal is to find the sample size $n$ needed to achieve 80% power with $\alpha = 0.05$.
+
+### Analytical solution
+
+From the ordinary least squares (OLS) theory, the estimator $\hat\beta_1$ is unbiased and, conditional on $x$, its variance is
+
+\begin{equation*}
+\mathbf{Var}(\hat \beta_1) = \frac{\sigma^2}{\sum_i (x_i - \bar x)^2} \approx \frac{\sigma^2}{n\sigma_x^2}
+\end{equation*}
+
+where the approximation follows from $\sum_i (x_i - \bar x)^2 \approx n\sigma_x^2$. The test statistic for the null hypothesis is the familiar Wald (or t) statistic, which, for large $n$, is approximately normal:
+
+\begin{equation*}
+T = \frac{\hat\beta_1 - 0}{\sqrt{\mathbf{Var}(\hat\beta_1)}} = \frac{\sqrt{n}\sigma_x\hat\beta_1}{\sigma}
+\end{equation*}
+
+We reject the null if $|T| > Z_{1-\alpha/2}$. Under the alternative, $\hat\beta_1$ is centered at $\beta_1^*$, so $T$ is no longer centered at zero but at
+
+\begin{equation*}
+\delta = \mathbb{E}(T|\beta_1 = \beta_1^*) = \frac{\sqrt{n}\sigma_x\beta_1^*}{\sigma}
+\end{equation*}
+
+This is, $T - \delta \sim \text{N}(0, 1)$ under $H_1$. With this in hand, we can write the power function:
+
+\begin{align*}
+1 - \beta & = \Pr{\left(|T| > Z_{1-\alpha/2}\right.\left|\vphantom{\frac{1}{2}}\beta_1 = \beta_1^*\right)} \\
+& = \Pr{\left(T > Z_{1-\alpha/2}\right.\left|\vphantom{\frac{1}{2}}\beta_1 = \beta_1^*\right)} + \Pr{\left(T < -Z_{1-\alpha/2}\right.\left|\vphantom{\frac{1}{2}}\beta_1 = \beta_1^*\right)} \\
+& = \Pr{\left(T - \delta > Z_{1-\alpha/2} - \delta\right.\left|\vphantom{\frac{1}{2}}\beta_1 = \beta_1^*\right)} + \Pr{\left(T - \delta < -Z_{1-\alpha/2} - \delta\right.\left|\vphantom{\frac{1}{2}}\beta_1 = \beta_1^*\right)} \\
+& = 1 - \Phi\left(Z_{1-\alpha/2} - \delta\right) + \Phi\left(-Z_{1-\alpha/2} - \delta\right) \\
+& \approx \Phi\left(\delta - Z_{1-\alpha/2}\right)
+\end{align*}
+
+The last approximation follows from the second term, the probability of rejecting in the "wrong" direction, being negligible when $\beta_1^* > 0$ (for our parameters, it is smaller than $10^{-7}$). Taking the inverse of the cdf and solving for $n$:
+
+\begin{align*}
+Z_{1-\beta} & = \frac{\sqrt{n}\sigma_x\beta_1^*}{\sigma} - Z_{1-\alpha/2} \\
+n & = \frac{\left(Z_{1-\alpha/2} + Z_{1-\beta}\right)^2\sigma^2}{(\beta_1^*)^2\sigma_x^2}
+\end{align*}
+
+Observe that the sample size depends on the effect size only through the ratio $\beta_1^*\sigma_x/\sigma$, a signal-to-noise ratio. Doubling the residual standard deviation, for instance, requires four times the sample size. Let's compute this in R:
+
+```{r 11-lm-power-analytic}
+# Model parameters
+beta1   <- 2    # Effect under the alternative
+sigma   <- 10   # Residual standard deviation
+sigma_x <- 1    # Standard deviation of x
+alpha   <- 0.05
+power   <- 0.8
+
+z_one_minus_alpha_half <- qnorm(1 - alpha / 2)
+z_one_minus_beta       <- qnorm(power)
+
+n_analytic <- (z_one_minus_alpha_half + z_one_minus_beta)^2 * sigma^2 /
+  (beta1^2 * sigma_x^2)
+
+n_analytic
+```
+
+Therefore, for the parameters $(1-\beta, \alpha, \beta_1^*, \sigma, \sigma_x) = (0.8, 0.05, 2, 10, 1)$, the required sample size is `r round(n_analytic, 4)` $\sim$ `r ceiling(n_analytic)`. We will also write the power function so we can compare it with the simulations later:
+
+```{r 11-lm-power-fun}
+power_analytic <- function(n) {
+  delta <- sqrt(n) * sigma_x * beta1 / sigma
+  1 - pnorm(z_one_minus_alpha_half - delta) +
+    pnorm(-z_one_minus_alpha_half - delta)
+}
+
+power_analytic(ceiling(n_analytic))
+```
+
+::: {.callout-note}
+The normal approximation ignores the fact that $\sigma$ is estimated from the data. Strictly speaking, under $H_1$, $T$ follows a non-central t distribution with $n - 2$ degrees of freedom and non-centrality parameter $\delta$. We can use this to get a (slightly) more precise answer:
+
+```{r 11-lm-power-t}
+power_t <- function(n) {
+  delta  <- sqrt(n) * sigma_x * beta1 / sigma
+  t_crit <- qt(1 - alpha / 2, df = n - 2)
+  1 - pt(t_crit, df = n - 2, ncp = delta) +
+    pt(-t_crit, df = n - 2, ncp = delta)
+}
+
+uniroot(\(n) power_t(n) - power, interval = c(10, 1000))$root
+```
+
+The difference is small for moderate sample sizes, but it matters in small samples.
+:::
+
+### Simulation-based solution
+
+Now, let's do the same using simulations. The procedure is the same as in Example 2, but instead of computing the test statistic by hand, we fit the model with `lm()` and use the p-value it reports. For a given value of $n$, we:
+
+1. Simulate $x$ and $y$ under the alternative, this is, with $\beta_1 = 2$.
+
+2. Fit the linear regression model and extract the p-value for $\hat\beta_1$ (which tests $H_0: \beta_1 = 0$).
+
+3. Reject if the p-value is below $\alpha$, and store the result.
+
+4. Repeat steps 1-3 many times. The proportion of rejections is the estimated power.
+
+```{r 11-lm-power-sims, cache=TRUE}
+nsims <- 5000
+
+# Step 1-3: Simulate the data under H1, fit the model, and test
+sim_lm <- function(n, b1 = beta1) {
+
+  # Generating the data (the intercept is irrelevant for power)
+  x <- rnorm(n, sd = sigma_x)
+  y <- 1 + b1 * x + rnorm(n, sd = sigma)
+
+  # Fitting the model and extracting the p-value
+  pval <- summary(lm(y ~ x))$coefficients["x", "Pr(>|t|)"]
+
+  # Accept or reject?
+  pval < alpha
+
+}
+
+# Step 4: For an array of n, simulate multiple experiments
+n_seq <- seq(from = 150, to = 250, by = 10)
+
+set.seed(331)
+simulations_lm <- data.frame(
+  size  = n_seq,
+  power = sapply(n_seq, \(n) mean(replicate(nsims, sim_lm(n))))
+)
+
+# Adding the analytical power for comparison
+simulations_lm$power_analytic <- power_analytic(n_seq)
+simulations_lm
+```
+
+Let's put both on the same figure. The dashed line is the analytical power curve, and the points (with 95% Monte Carlo confidence intervals) are the simulation-based estimates:
+
+```{r 11-lm-power-plot}
+simulations_lm$se <- with(simulations_lm, sqrt(power * (1 - power) / nsims))
+
+ggplot(simulations_lm, aes(x = size)) +
+  geom_function(fun = power_analytic, linetype = "dashed") +
+  geom_pointrange(aes(
+    y    = power,
+    ymin = power - 1.96 * se,
+    ymax = power + 1.96 * se
+  )) +
+  geom_hline(yintercept = power, color = "gray") +
+  geom_vline(xintercept = n_analytic, color = "gray") +
+  labs(x = "Sample size (n)", y = "Power")
+```
+
+The simulations agree with the analytical solution: the estimated power crosses 0.8 at around `r ceiling(n_analytic)`. The small deviations between the points and the curve are mostly Monte Carlo error, which shrinks as we increase `nsims`. Points sitting slightly below the curve are also consistent with the note above: the normal approximation slightly overstates power because it ignores that $\sigma$ is estimated.
+
+A good sanity check when running simulation-based power analyses is to verify that the test has the correct size, this is, that if we simulate under the **null**, we reject about $\alpha$ of the time:
+
+```{r 11-lm-size-sims, cache=TRUE}
+set.seed(4421)
+mean(replicate(nsims, sim_lm(n = 200, b1 = 0)))
+```
+
+The advantage of the simulation approach is that it extends to any model with little effort. For instance, if the outcome were binary, we would only need to change the data generating process in `sim_lm()` to draw $y$ from a Bernoulli distribution and replace `lm()` with `glm(..., family = binomial())`; deriving the analytical power for a logistic regression, on the other hand, is considerably harder.
+
+## Power and sample size for maximum likelihood estimators
+
+Examples 1 and 3 share the same structure: an estimator that is (approximately) normally distributed, a Wald-type test statistic, and a rejection region defined by the standard normal quantiles. We can generalize this to any parameter estimated by maximum likelihood. Let $\theta$ be a scalar parameter and consider the hypotheses
+
+\begin{equation*}
+H_0: \theta = 0 \quad\text{vs}\quad H_1: \theta = \theta^*
+\end{equation*}
+
+where $\theta^*$ is the true value of the parameter under the alternative. As in the previous examples, we must pick a specific value for $\theta^*$, ideally one informed by previous studies.
+
+### The test statistic
+
+From maximum likelihood theory, with $n$ independent observations, the maximum likelihood estimator (MLE) $\hat\theta$ is approximately normal, centered at the true parameter value, and with variance
+
+\begin{equation*}
+\sigma^2 \equiv \mathbf{Var}(\hat\theta) \approx \left(n\, I(\theta^*)\right)^{-1}
+\end{equation*}
+
+where $I(\theta)$ is the Fisher information of a single observation, this is, minus the expected value of the second derivative of the log-likelihood. The test statistic for the null hypothesis is
+
+\begin{equation*}
+t_n = \frac{\hat\theta - 0}{\sigma}
+\end{equation*}
+
+The key observation is that, under $H_1$, $t_n$ is **not** centered at zero. Since $\hat\theta$ is centered at $\theta^*$, we have
+
+\begin{equation*}
+t_n \sim \text{N}\left(\frac{\theta^*}{\sigma}, 1\right)\quad\text{under } H_1
+\end{equation*}
+
+or equivalently, $(\hat\theta - \theta^*)/\sigma \sim \text{N}(0, 1)$.
+
+### The power function
+
+For a two-sided test with type I error $\alpha$, we reject the null if the test statistic falls in the rejection region
+
+\begin{equation*}
+R = \left\{t_n < Z_{\alpha/2}\right\} \cup \left\{t_n > Z_{1-\alpha/2}\right\}
+\end{equation*}
+
+Recall that the type II error is $\beta = \Pr{(\text{Accept H0}|\text{H1 is true})}$, so power is the probability that the test statistic falls in the rejection region when the alternative is true:
+
+\begin{align*}
+1 - \beta & = \Pr{\left(t_n \in R\right.\left|\vphantom{\frac{1}{2}}\theta = \theta^*\right)} \\
+& = \Pr{\left(t_n < Z_{\alpha/2}\right.\left|\vphantom{\frac{1}{2}}\theta = \theta^*\right)} + \Pr{\left(t_n > Z_{1-\alpha/2}\right.\left|\vphantom{\frac{1}{2}}\theta = \theta^*\right)} \\
+& = \Pr{\left(\frac{\hat\theta - \theta^*}{\sigma} < Z_{\alpha/2} - \frac{\theta^*}{\sigma}\right.\left|\vphantom{\frac{1}{2}}\theta = \theta^*\right)} + \Pr{\left(\frac{\hat\theta - \theta^*}{\sigma} > Z_{1-\alpha/2} - \frac{\theta^*}{\sigma}\right.\left|\vphantom{\frac{1}{2}}\theta = \theta^*\right)} \\
+& = \Phi\left(Z_{\alpha/2} - \frac{\theta^*}{\sigma}\right) + 1 - \Phi\left(Z_{1-\alpha/2} - \frac{\theta^*}{\sigma}\right)
+\end{align*}
+
+Notice that, unlike under the null, the two tails are **not** symmetric: because $t_n$ is centered at $\theta^*/\sigma$, the probability of rejecting in each direction differs. If $\theta^* > 0$, the first term (rejecting because $t_n$ is "too negative") is close to zero, so
+
+\begin{equation*}
+1 - \beta \approx 1 - \Phi\left(Z_{1-\alpha/2} - \frac{\theta^*}{\sigma}\right) = \Phi\left(\frac{\theta^*}{\sigma} - Z_{1-\alpha/2}\right)
+\end{equation*}
+
+(If $\theta^* < 0$, the second term is the negligible one, and the same derivation applies with $|\theta^*|$ in place of $\theta^*$.)
+
+### The required sample size
+
+Taking the inverse of the cdf on both sides and replacing $\sigma = \left(n\, I(\theta^*)\right)^{-1/2}$:
+
+\begin{align*}
+\frac{\theta^*}{\sigma} - Z_{1-\alpha/2} & = Z_{1-\beta} \\
+\theta^* \sqrt{n}\sqrt{I(\theta^*)} & = Z_{1-\alpha/2} + Z_{1-\beta} \\
+n\, I(\theta^*) & = \frac{\left(Z_{1-\alpha/2} + Z_{1-\beta}\right)^2}{(\theta^*)^2}
+\end{align*}
+
+Observe that the quantile for the type II error is $Z_{1-\beta}$, not $Z_{1-\beta/2}$, since only one tail matters under the alternative. Solving for $n$, we obtain the required sample size:
+
+\begin{equation*}
+\boxed{n = \frac{I(\theta^*)^{-1}}{(\theta^*)^2}\left(Z_{1-\alpha/2} + Z_{1-\beta}\right)^2}
+\end{equation*}
+
+The formula is intuitive: the larger the effect size $\theta^*$ or the information each observation carries about the parameter, the fewer observations we need. When the model has more than one parameter, as in most regression models, and we are testing the $k$-th one, $I(\theta^*)^{-1}$ is replaced by the $k$-th diagonal element of the inverse of the information matrix, $\left[I(\theta^*)^{-1}\right]_{kk}$. This accounts for the information lost by having to estimate the other parameters.
+
+Let's write the power and sample size functions in R:
+
+```{r 11-mle-power-fun}
+# Required sample size for H0: theta = 0 vs H1: theta = theta_star
+# info: Fisher information of a single observation (or 1/[I^{-1}]_kk)
+n_mle <- function(
+    theta_star,
+    info,
+    alpha = 0.05,
+    power = 0.8
+) {
+  (qnorm(1 - alpha / 2) + qnorm(power))^2 / (theta_star^2 * info)
+}
+
+# Power for a given sample size (both tails)
+power_mle <- function(
+    n,
+    theta_star,
+    info,
+    alpha = 0.05
+) {
+  sigma <- 1 / sqrt(n * info)
+  pnorm(qnorm(alpha / 2) - theta_star / sigma) +
+    1 - pnorm(qnorm(1 - alpha / 2) - theta_star / sigma)
+}
+```
+
+### Example 3 revisited
+
+The linear regression model from Example 3 is a special case. With normal errors, OLS is the MLE, and the Fisher information of a single observation for $\beta_1$ is $\sigma_x^2/\sigma^2$ (the inverse of the per-observation variance of $\hat\beta_1$ that we used before). Plugging it into the general formula gives exactly the same sample size:
+
+```{r 11-mle-lm}
+n_mle(theta_star = beta1, info = sigma_x^2 / sigma^2)
+n_analytic
+```
+
+### Example 4: Power for a logistic regression coefficient
+
+At the end of Example 3, we mentioned that deriving the power for a logistic regression is harder than for a linear regression. With the general formula, the only thing we need is the Fisher information. Consider the model
+
+\begin{equation*}
+\text{logit}\left(\Pr{(y_i = 1)}\right) = \beta_0 + \beta_1 x_i,\quad x_i \sim \text{N}(0, 1)
+\end{equation*}
+
+with $(\beta_0, \beta_1) = (-1, 0.3)$, and suppose we want to test $H_0: \beta_1 = 0$. The information matrix of a single observation for the logistic regression is
+
+\begin{equation*}
+I(\beta) = \mathbb{E}\left[p_i(1 - p_i)\, \mathbf{x}_i\mathbf{x}_i^{\text{T}}\right],\quad p_i = \text{logit}^{-1}(\beta_0 + \beta_1 x_i),\quad \mathbf{x}_i = (1, x_i)^{\text{T}}
+\end{equation*}
+
+This expectation has no closed form, but we can approximate it by drawing many values of $x$ (Monte Carlo integration). Since the model has two parameters, we use the second diagonal element of the inverse of the information matrix:
+
+```{r 11-mle-logit}
+b0 <- -1
+b1 <- 0.3
+
+# Approximating the information matrix by Monte Carlo integration
+set.seed(1)
+x_mc <- rnorm(1e6)
+p_mc <- plogis(b0 + b1 * x_mc)
+X_mc <- cbind(1, x_mc)
+info_mat <- crossprod(X_mc * sqrt(p_mc * (1 - p_mc))) / length(x_mc)
+
+# Information for beta1, accounting for the estimation of beta0
+info_b1 <- 1 / solve(info_mat)[2, 2]
+
+n_logit <- n_mle(theta_star = b1, info = info_b1)
+n_logit
+```
+
+So we need about `r ceiling(n_logit)` observations to detect the effect with 80% power. Let's verify it by simulation, following the same steps as before, but with `glm()` instead of `lm()`:
+
+```{r 11-mle-logit-sims, cache=TRUE}
+sim_logit <- function(n) {
+
+  # Generating the data under H1
+  x <- rnorm(n)
+  y <- rbinom(n, size = 1, prob = plogis(b0 + b1 * x))
+
+  # Fitting the model and testing H0: beta1 = 0
+  fit  <- glm(y ~ x, family = binomial())
+  pval <- summary(fit)$coefficients["x", "Pr(>|z|)"]
+
+  pval < alpha
+
+}
+
+set.seed(5512)
+power_sim_logit <- mean(replicate(nsims, sim_logit(ceiling(n_logit))))
+
+c(
+  analytic   = power_mle(ceiling(n_logit), theta_star = b1, info = info_b1),
+  simulation = power_sim_logit
+)
+```
+
+The simulated power is close to the 80% target; the remaining difference reflects Monte Carlo error and the fact that the normal approximation of the MLE is, after all, an approximation.
+
+::: {.callout-note}
+The same reasoning applies to network models. For example, as shown in the ERGMs chapter (@sec-mcmle-gradient-hessian), the information matrix of an ERGM is the variance-covariance matrix of the sufficient statistics under the model. If we were planning a study with $n$ independent networks of the same size (for instance, one ego network per participant) and a pooled ERGM, we could approximate $I(\theta^*)$ by simulating networks under $\theta^*$, computing the variance-covariance matrix of their sufficient statistics, and plugging it into the formula above.
+:::

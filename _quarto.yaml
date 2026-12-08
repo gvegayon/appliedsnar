@@ -6,13 +6,13 @@ execute:
   cache: false
 
 book:
-  version: 2026.02.18
+  version: 2026.12.07
   google-analytics: G-30X6YBX6FJ
   title: Applied Network Science with R
   author: George G. Vega Yon, Ph.D.
   language: en
   original-date: 2018-01-19
-  date: 2026-02-18
+  date: 2026-12-07
   cover-image: img/front-page-dalle.png
   cover-image-alt: 'An AI image generated with Bing: Draw an image of a social network. Include a person examining the network and holding a laptop in one hand. The laptop should have the logo of the R programming language.'
   description: 'A free, open-source book on applied network science with R, covering network data processing, visualization, simulation, ERGMs, STERGMs, netdiffuseR, and statistical inference for social and biological networks.'

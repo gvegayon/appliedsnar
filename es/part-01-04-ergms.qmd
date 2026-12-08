@@ -1,6 +1,6 @@
 ---
 date: 2024-06-27
-date-modified: 2025-09-03
+date-modified: 2026-12-07
 description: "Modelos Exponenciales de Grafos Aleatorios (ERGMs) en R con el paquete ergm: especificación del modelo, estimación, diagnósticos MCMC, convergencia y bondad de ajuste."
 ---
 
@@ -135,12 +135,60 @@ La idea del MC-MLE para esta familia de modelos estadísticos es aproximar la ex
 & = \text{E}_{\theta_0}\left(\exp{(\theta - \theta_0)^{\text{T}}\mathbf{g}(\mathbf{y})} \right)
 \end{align*}
 
-En particular, el algoritmo MC-MLE usa este hecho para maximizar la razón de log-verosimilitud. La función objetivo misma puede aproximarse simulando $m$ redes de la distribución con parámetro $\theta_0$:
+En particular, el algoritmo MC-MLE usa este hecho para maximizar la razón de log-verosimilitud. En lugar de maximizar la log-verosimilitud $l(\theta)$ directamente, maximizamos su diferencia con respecto a la log-verosimilitud evaluada en un valor arbitrario $\theta_0$. Como $l(\theta_0)$ no depende de $\theta$, ambos problemas tienen la misma solución. Además, el estimador de máxima verosimilitud $\hat\theta$ es, por definición, el valor con la mayor log-verosimilitud: para cualquier $\theta_0 \neq \hat\theta$, $l(\hat\theta) - l(\theta_0) > 0$. En otras palabras, la función objetivo alcanza su máximo en $\hat\theta$ y decrece a medida que nos alejamos de él, una forma cóncava, que es precisamente lo que necesitamos para la estimación por máxima verosimilitud (lo confirmamos más abajo con la Hessiana). La función objetivo misma puede aproximarse simulando $m$ redes de la distribución con parámetro $\theta_0$:
 
 $$
 l(\theta) - l(\theta_0) \approx (\theta - \theta_0)^{\text{T}}\mathbf{g}(\mathbf{y}_{obs}) - 
-\text{log}{\left[\frac{1}{m}\sum_{i = 1}^m\exp{(\theta-\theta_0)^{\text{T}}}\mathbf{g}(\mathbf{Y}_i)\right]}
+\text{log}{\left[\frac{1}{m}\sum_{i = 1}^m\exp{(\theta-\theta_0)^{\text{T}}\mathbf{g}(\mathbf{Y}_i)}\right]}
+$$ {#eq-mcmle-objective}
+
+### El gradiente y la Hessiana {#sec-mcmle-gradient-hessian}
+
+El método de Newton requiere la primera y la segunda derivada de la función objetivo: el gradiente (también conocido como función *score*) y la Hessiana. Para simplificar la notación, escribimos $g_k(\cdot)$ para el $k$-ésimo elemento de $\mathbf{g}(\cdot)$ y definimos los pesos $w_i \equiv \exp{(\theta-\theta_0)^{\text{T}}\mathbf{g}(\mathbf{Y}_i)}$, de modo que $\partial w_i/\partial \theta_k = g_k(\mathbf{Y}_i)w_i$.
+
+**El gradiente.** Derivando @eq-mcmle-objective con respecto a $\theta_k$ (el factor $1/m$ se cancela):
+
 $$
+\frac{\partial}{\partial\theta_k}\left[l(\theta) - l(\theta_0)\right] \approx
+g_k(\mathbf{y}_{obs}) - \frac{\sum_{i=1}^m g_k(\mathbf{Y}_i) w_i}{\sum_{i=1}^m w_i}
+$$
+
+Esta expresión aún depende de $\theta$ a través de los pesos. (Si hubiéramos usado la verosimilitud exacta, obtendríamos la misma expresión con la suma sobre las $m$ redes simuladas reemplazada por una suma sobre todo $\mathcal{Y}$, es decir, $g_k(\mathbf{y}_{obs}) - \text{E}_{\theta}\left(g_k(\mathbf{Y})\right)$.) Al evaluarla en $\theta = \theta_0$, todos los pesos son iguales a $\exp{0} = 1$, y el gradiente se simplifica al estadístico suficiente observado menos el promedio de los estadísticos suficientes simulados:
+
+$$
+\left.\frac{\partial}{\partial\theta_k}\left[l(\theta) - l(\theta_0)\right]\right|_{\theta = \theta_0} \approx
+g_k(\mathbf{y}_{obs}) - \frac{1}{m}\sum_{i=1}^m g_k(\mathbf{Y}_i)
+$$
+
+En el estimador de máxima verosimilitud, el gradiente es cero, por lo que los estadísticos observados coinciden, en promedio, con los estadísticos de las redes simuladas a partir del modelo.
+
+**La Hessiana.** Ahora derivamos el gradiente con respecto a $\theta_j$. Usando la regla del cociente:
+
+\begin{align*}
+\frac{\partial^2}{\partial\theta_k\partial\theta_j}\left[l(\theta) - l(\theta_0)\right] & \approx
+-\frac{\sum_{i=1}^m g_k(\mathbf{Y}_i)g_j(\mathbf{Y}_i) w_i}{\sum_{i=1}^m w_i} \\
+& \quad + \frac{\left(\sum_{i=1}^m g_k(\mathbf{Y}_i) w_i\right)\left(\sum_{i=1}^m g_j(\mathbf{Y}_i) w_i\right)}{\left(\sum_{i=1}^m w_i\right)^2}
+\end{align*}
+
+Nuevamente, evaluar en $\theta = \theta_0$ hace que todos los pesos sean uno, de modo que $\sum_i w_i = m$ y:
+
+\begin{align*}
+\left.\frac{\partial^2}{\partial\theta_k\partial\theta_j}\left[l(\theta) - l(\theta_0)\right]\right|_{\theta = \theta_0} & \approx
+-\frac{m\sum_{i=1}^m g_k(\mathbf{Y}_i)g_j(\mathbf{Y}_i)}{m^2} \\
+& \quad + \frac{\left(\sum_{i=1}^m g_k(\mathbf{Y}_i)\right)\left(\sum_{i=1}^m g_j(\mathbf{Y}_i)\right)}{m^2} \\
+& = -\left[
+  \frac{1}{m}\sum_{i=1}^m g_k(\mathbf{Y}_i)g_j(\mathbf{Y}_i) -
+  \bar{g}_k\bar{g}_j
+\right],\quad \bar{g}_k \equiv \frac{1}{m}\sum_{i=1}^m g_k(\mathbf{Y}_i)
+\end{align*}
+
+El término entre corchetes es la covarianza (muestral) entre el $k$-ésimo y el $j$-ésimo estadístico suficiente de las redes simuladas. Por lo tanto, la Hessiana es igual a menos la matriz de varianzas y covarianzas de los estadísticos suficientes bajo el modelo; equivalentemente, la matriz de información es esa matriz de varianzas y covarianzas. Como una matriz de varianzas y covarianzas es semidefinida positiva, la Hessiana es semidefinida negativa, lo que confirma que la función objetivo es cóncava. Juntando ambas piezas, el paso de Newton usado para actualizar los parámetros queda:
+
+$$
+\theta^{(t+1)} = \theta^{(t)} + \widehat{\text{Var}}_{\theta^{(t)}}\left(\mathbf{g}(\mathbf{Y})\right)^{-1}\left[\mathbf{g}(\mathbf{y}_{obs}) - \bar{\mathbf{g}}\right]
+$$
+
+donde tanto la matriz de varianzas y covarianzas como el promedio $\bar{\mathbf{g}}$ se calculan a partir de las redes simuladas bajo $\theta_0 = \theta^{(t)}$.
 
 Para más detalles, ver [@Hunter2008]. Un bosquejo del algoritmo sigue:
 

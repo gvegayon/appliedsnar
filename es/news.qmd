@@ -1,10 +1,19 @@
 ---
 date: 2026-02-18
-date-modified: 2026-02-18
+date-modified: 2026-12-07
 description: "Notas de versión y registro de cambios de Ciencia de Redes Aplicada con R, con lo que cambió en cada versión del libro."
 ---
 
 # Novedades
+
+## Versión 2026.12.07
+
+- Capítulo de ERGMs: se amplió la sección de MC-MLE con
+  - una nota sobre por qué maximizar $l(\theta) - l(\theta_0)$ equivale a maximizar la log-verosimilitud y por qué la función objetivo es cóncava;
+  - una nueva subsección que deriva el gradiente (*score*) y la Hessiana de la función objetivo del MC-MLE, mostrando que, evaluados en $\theta = \theta_0$, el gradiente es el estadístico suficiente observado menos el promedio de los simulados y la Hessiana es menos su matriz de varianzas y covarianzas, junto con el paso de Newton resultante;
+  - se corrigió una llave mal ubicada en la ecuación de la razón de log-verosimilitud aproximada.
+
+- Capítulo de poder estadístico (versión en inglés): nuevo ejemplo de poder y tamaño de muestra para un coeficiente de regresión lineal, y nueva sección sobre poder y tamaño de muestra para estimadores de máxima verosimilitud, con un ejemplo para regresión logística. La traducción al español de estas secciones está pendiente.
 
 ## Versión 2026.02.18
 
