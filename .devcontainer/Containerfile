@@ -1,20 +1,16 @@
-FROM ghcr.io/rocker-org/devcontainer/geospatial:4.5
+FROM ghcr.io/rocker-org/devcontainer/geospatial:4.6
 
-RUN install2.r --error languageserver && \
-    installGithub.r nx10/httpgd
 
-# Installing the R package spatialreg
-RUN apt-get update && apt-get install --no-install-recommends \
-	-y libudunits2-dev libproj-dev libgdal-dev
-RUN install2.r spatialreg
+# # Installing the R package spatialreg
+# RUN apt-get update && apt-get install --no-install-recommends \
+# 	-y libudunits2-dev libproj-dev libgdal-dev
+# RUN install2.r spatialreg
 
-# Missing libraries
-RUN apt-get install --no-install-recommends -y libglpk-dev
+# # Missing libraries
+RUN apt-get update && apt-get install --no-install-recommends -y libglpk-dev
 
 RUN install2.r --error -n 4 \
 	igraph \
-	netplot \
-	netdiffuseR \
 	Matrix \
 	sna \
 	network \
@@ -23,12 +19,29 @@ RUN install2.r --error -n 4 \
 	texreg \
 	readstata13 \
 	gridExtra \
-	rgexf \
 	microbenchmark \
 	RSiena
 
+# Installing my R packages
+RUN install2.r --error -n 4 \
+	rgexf \
+	netplot \
+	defm \
+	netdiffuseR
+
+
 RUN apt-get update && apt-get install -y --no-install-recommends vim
 
-RUN quarto install tinytex
+# Install quarto-cli. The architecture comes from the image itself
+# (dpkg), not from TARGETARCH: when the base image is pulled for a
+# different platform than the host (e.g., amd64 under emulation on an
+# Apple Silicon Mac), TARGETARCH reports the host arch and dpkg rejects
+# the package.
+ARG QUARTO_VERSION=1.10.18
+RUN ARCH="$(dpkg --print-architecture)" && \
+    DEB="quarto-${QUARTO_VERSION}-linux-${ARCH}.deb" && \
+    wget -q "https://github.com/quarto-dev/quarto-cli/releases/download/v${QUARTO_VERSION}/${DEB}" && \
+    dpkg -i "${DEB}" && \
+    rm "${DEB}"
 
 CMD ["bash"]
