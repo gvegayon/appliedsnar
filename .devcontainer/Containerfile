@@ -26,7 +26,6 @@ RUN install2.r --error -n 4 \
 RUN install2.r --error -n 4 \
 	rgexf \
 	netplot \
-	defm \
 	netdiffuseR
 
 
