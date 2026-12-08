@@ -71,7 +71,7 @@ book:
   - pdf
 
 
-bibliography: ../book.bib
+bibliography: book.bib
 
 biblio-style: apalike
 
