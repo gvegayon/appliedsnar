@@ -37,29 +37,34 @@ book:
 
   chapters: 
     - index.qmd
-    - part-01-01-intro.qmd
-    - part-01-02-the-basics.qmd
+    - intro.qmd
+    - r-basics.qmd
     - part: "**Aplicaciones**"
       chapters:
-        - part-01-03-week-1-sns-study.qmd
-        - part-01-06-network-simulation-and-viz.qmd
-        - part-01-07-egonets.qmd
-        - part-01-09-netdiffuser.qmd
-    - part: "**Inferencia estadística**"
-      chapters: 
-        - part-01-03-behavior.qmd
-        - part-01-04-ergms.qmd
-        - part-01-05-ergms-constrains.qmd
-        - part-01-05-stergm.qmd
-        - part-01-08-netboot.qmd
-        - part-01-10-siena.qmd
-        - part-01-11-power.qmd
+        - app-school-networks.qmd
+        - app-simulation-viz.qmd
+        - app-egonets.qmd
+        - app-netdiffuser.qmd
     - part: "**Fundamentos**"
       chapters:
-        - part-02-10-statistical-foundations.qmd
-        - part-02-11-power.qmd
+        - found-bayes.qmd
+        - found-markov-chains.qmd
+        - found-power.qmd
+    - part: "**Inferencia estadística**"
+      chapters:
+        - inf-behavior.qmd
+        - inf-coevolution.qmd
+        - inf-netboot.qmd
+        - inf-network-power.qmd
+    - part: "**Modelos Exponenciales de Grafos Aleatorios**"
+      chapters:
+        - ergm-01-model.qmd
+        - ergm-02-estimation.qmd
+        - ergm-03-package.qmd
+        - ergm-04-gof.qmd
+        - ergm-05-constraints.qmd
   appendices:
-    - part-03-12-data-appendix.qmd
+    - appendix-data.qmd
     - references.qmd
     - news.qmd
   downloads:
@@ -74,6 +79,6 @@ format:
   html:
     html-math-method: katex
     toc: true
-    number-sections: false
+    number-sections: true
     theme: cerulean
   orange-book-typst: default

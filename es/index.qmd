@@ -7,7 +7,7 @@ description: "Prefacio de Ciencia de Redes Aplicada con R, un libro gratuito y r
 \renewcommand{\Pr}[1]{\text{Pr}\left(#1\right)}
 \renewcommand{\exp}[1]{\text{exp}\left\{#1\right\}}
 
-# Prefacio
+# Prefacio {.unnumbered}
 
 Los métodos estadísticos para sistemas en red están presentes en la mayoría de las disciplinas. A pesar de las diferencias de lenguaje entre áreas, muchos métodos desarrollados para estudiar problemas específicos pueden ser útiles fuera de su contexto original; esta es la premisa de este libro. **Ciencia de Redes Aplicada con R** proporciona ejemplos utilizando el lenguaje de programación R para estudiar sistemas en red. Aunque la mayoría de los casos tratan sobre análisis de redes sociales, los métodos presentados aquí pueden aplicarse a contextos como redes biológicas, redes de transporte y muchos otros.
 

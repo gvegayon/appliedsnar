@@ -4,7 +4,7 @@ date-modified: 2026-12-07
 description: "Release notes and change log for Applied Network Science with R, listing what changed in each version of the book."
 ---
 
-# News
+# News {.unnumbered}
 
 ## Version 2026.12.07
 
@@ -19,6 +19,13 @@ description: "Release notes and change log for Applied Network Science with R, l
   - New section on power and sample size for maximum likelihood estimators ($H_0: \theta = 0$ vs $H_1: \theta = \theta^*$), including the general formula $n = I(\theta^*)^{-1}(Z_{1-\alpha/2} + Z_{1-\beta})^2/(\theta^*)^2$, a revisit of the linear regression example, and a new example for a logistic regression coefficient.
 
 - Equations now render in the Typst PDF: bare `align*`/`equation` environments, which Typst silently dropped, are now wrapped in `$$` (using `aligned`), and `\vphantom`-based conditional bars were replaced by `\middle|`.
+
+- Reorganized the book into shorter chapters, without changing their content:
+  - The ERGM chapter is now its own part with five chapters: the model, estimation, the `ergm` package, goodness-of-fit, and constraints.
+  - The behavior chapter was split into behavior and coevolution; the statistical foundations chapter into Bayes' rule and Markov chains; and the power chapter into the basics and maximum likelihood estimators.
+  - The Foundations part now comes before Statistical inference, and sections are numbered.
+  - Chapter files were renamed to match their content; the old URLs redirect to the new pages.
+  - The unfinished STERGM and Siena chapters were removed from the book for now.
 
 ## Version 2026.02.18
 

@@ -1,0 +1,150 @@
+---
+date: 2024-09-07
+date-modified: 2026-12-08
+---
+
+# Coevolución
+
+:::{.content-hidden}
+{{< include ../math.tex >}}
+:::
+
+::: {.callout-warning}
+## Nota de Traducción
+Esta versión del capítulo fue traducida de manera automática utilizando IA. El capítulo aún no ha sido revisado por un humano.
+:::
+
+::: {.callout-note}
+Todo el contenido de esta sección fue presentado durante la Escuela de Verano Sistemas Complejos 2024 en la Universidad del Desarrollo. La versión original se puede encontrar [aquí](https://gvegayon.github.io/networks-udd2024/){target="_blank"}.
+:::
+
+<!-- \newcommand{\bmi}[1]{\bm{{#1}}} -->
+\newcommand{\tpose}[1]{#1^{\mathbf{t}}}
+\newcommand{\Prergm}[0]{P_{\mathcal{Y}, \bm{{\theta}}}}
+\newcommand{\Y}[0]{\bm{{Y}}}
+\newcommand{\y}[0]{\bm{{y}}}
+\newcommand{\X}[0]{\bm{{X}}}
+\newcommand{\x}[0]{\bm{{x}}}
+\newcommand{\thetas}[0]{\bm{{\theta}}}
+<!-- \newcommand{\isone}[1]{\mathbb{1}\left(#1\right)} -->
+
+
+Finalmente, discutimos la coevolución cuando tanto la red como el comportamiento están embebidos en un bucle de retroalimentación. La coevolución debería ser la suposición predeterminada cuando se trata de redes sociales. Sin embargo, los modelos capaces de capturar la coevolución son difíciles de estimar. Aquí, discutiremos dos de tales modelos: Modelos Estocásticos Orientados al Actor (o Modelos Siena) (introducidos por primera vez en @snijdersStochasticActorOriented1996; ver también @snijdersStochasticActorOrientedModels2017) y Modelos de Red Exponencial Aleatorios de familia exponencial [ERNMs,] una generalización de ERGMs [@wangUnderstandingNetworksExponentialfamily2023; @ernmsFellows2023].
+
+**Siena** Los Modelos Estocásticos Orientados al Actor [SOAMs] o Modelos Siena son modelos dinámicos de red y comportamiento que describen la transición de un sistema de red dentro de dos o más puntos de tiempo. 
+
+**ERNMs** Este modelo está estrechamente relacionado con los ERGMs, con la diferencia de que incorporan una salida a nivel de vértice. Conceptualmente, se está moviendo de tener una red aleatoria, a un modelo donde una característica de vértice dada y la red son aleatorias:
+
+$$
+\Prergm(\Y=\y|\X=\x) \to \Prergm(\Y=\y, \X=\x)
+$$
+
+## Ejemplo de código: Siena
+
+Este ejemplo fue adaptado del paquete de R `RSiena` (ver página `?sienaGOF-auxiliary`). Comenzamos cargando el paquete y echando un vistazo a los datos que usaremos:
+
+```{r}
+#| label: siena-data-struct
+library(RSiena)
+
+## Visualizando la matriz de adyacencia y comportamiento
+op <- par(mfrow=c(2, 2))
+image(s501, main = "Red: s501")
+image(s502, main = "Red: s502")
+hist(s50a[,1], main = "Comp1")
+hist(s50a[,2], main = "Comp2")
+par(op)
+```
+
+El siguiente paso es el proceso de preparación de datos. `RSiena` no recibe datos crudos tal como están. Necesitamos declarar explícitamente las redes y la variable de resultado. Los modelos Siena también pueden modelar cambios de red
+
+```{r}
+#| label: siena-data-prep
+## Inicializando la variable dependiente (red)
+mynet1 <- sienaDependent(array(c(s501, s502), dim=c(50, 50, 2)))
+mynet1
+mybeh  <- sienaDependent(s50a[,1:2], type="behavior")
+mybeh
+
+## Covariables a nivel de nodo (artificiales)
+mycov  <- c(rep(1:3,16),1,2)
+
+## Covariables a nivel de enlace (también artificiales)
+mydycov <- matrix(rep(1:5, 500), 50, 50) 
+```
+
+```{r}
+#| label: siena-model-build
+#| collapse: true
+## Creando el objeto de datos
+mydata <- sienaDataCreate(mynet1, mybeh)
+
+## Agregando los efectos (¡primero obtenerlos!)
+myeff <- getEffects(mydata)
+
+## Nota que Siena agrega algunos efectos predeterminados
+myeff
+
+## Agregando algunos efectos extra (automáticamente los imprime)
+myeff <- includeEffects(myeff, transTies, cycle3)
+```
+
+Para agregar más efectos, primero, llama a la función `effectsDocumentation(myeff)`. Te mostrará explícitamente cómo agregar un efecto particular. Por ejemplo, si quisiéramos agregar exposición de red (`avExposure`,) bajo la documentación de `effectsDocumentation(myeff)` necesitamos pasar los siguientes argumentos:
+
+```{r}
+#| label: siena-exposure
+## Y ahora, efecto de exposición
+myeff <- includeEffects(
+  myeff,
+  avExposure,
+  # Estos últimos tres son especificados por effectsDocum...
+  name         = "mybeh",
+  interaction1 = "mynet1",
+  type         = "rate"
+  )
+```
+
+El siguiente paso involucra crear el modelo con (`sienaAlgorithmCreate`,) donde especificamos todos los parámetros para ajustar el modelo (ej., pasos MCMC.) Aquí, modificamos los valores de `n3` y `nsub` a la mitad de los valores predeterminados para reducir el tiempo que tomaría ajustar el modelo; sin embargo esto degrada la calidad del ajuste.
+
+```{r}
+#| label: siena-model-fit
+#| collapse: true
+#| cache: true
+## Fases 2 y 3 más cortas, solo para ejemplo:
+myalgorithm <- sienaAlgorithmCreate(
+  nsub = 2, n3 = 500, seed = 122, projname = NULL
+  )
+ 
+## Ajustando e imprimiendo el modelo
+ans <- siena07(
+  myalgorithm,
+  data = mydata, effects = myeff,
+  returnDeps = TRUE, batch = TRUE
+  )
+
+ans
+```
+
+Como regla general, valores t absolutos por debajo de 0.1 muestran buena convergencia, por debajo de 0.2 decimos "razonablemente bien," y por encima no hay convergencia. Resaltemos dos de los efectos que tenemos en nuestro modelo
+
+1. Los vínculos transitivos (número cinco) son positivos 0.78 con un valor t menor que 0.01. Por lo tanto, decimos que la red tiene una tendencia hacia la transitividad (equilibrio) que es significativa.
+
+2. El efecto de exposición (número siete) también es positivo, pero pequeño, 0.03, pero aún significativo (valor t de -0.01)
+
+Como con ERGMs, también hacemos bondad de ajuste:
+
+```{r}
+#| label: siena-gof
+#| cache: true
+sienaGOF(ans, OutdegreeDistribution, varName="mynet1") |>
+  plot()
+sienaGOF(ans, BehaviorDistribution, varName = "mybeh") |> 
+  plot()
+```
+
+
+## Ejemplo de código: ERNM
+
+Hasta la fecha, no hay un lanzamiento CRAN para el modelo ERNM. La única implementación de la que estoy al tanto es de uno de los autores principales, que está disponible en GitHub: [https://github.com/fellstat/ernm](https://github.com/fellstat/ernm){target="_blank"}. Desafortunadamente, la versión actual del paquete parece estar rota.
+
+Al igual que el caso ALAAM, como los ERNMs están estrechamente relacionados con los ERGMS, ¡construir un ejemplo usando el paquete ERGM podría ser una gran oportunidad para un proyecto de clase!

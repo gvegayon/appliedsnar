@@ -1,0 +1,145 @@
+---
+date: 2024-09-07
+date-modified: 2026-12-08
+---
+
+# Coevolution
+
+:::{.content-hidden}
+{{< include math.tex >}}
+:::
+
+::: {.callout-note}
+All the content of this section was presented during the Escuela de Verano Sistemas Complejos 2024 at Universidad del Desarrollo. The original version can be found [here](https://gvegayon.github.io/networks-udd2024/){target="_blank"}.
+:::
+
+<!-- \newcommand{\bmi}[1]{\bm{{#1}}} -->
+\newcommand{\tpose}[1]{#1^{\mathbf{t}}}
+\newcommand{\Prergm}[0]{P_{\mathcal{Y}, \bm{{\theta}}}}
+\newcommand{\Y}[0]{\bm{{Y}}}
+\newcommand{\y}[0]{\bm{{y}}}
+\newcommand{\X}[0]{\bm{{X}}}
+\newcommand{\x}[0]{\bm{{x}}}
+\newcommand{\thetas}[0]{\bm{{\theta}}}
+<!-- \newcommand{\isone}[1]{\mathbb{1}\left(#1\right)} -->
+
+
+Finally, we discuss coevolution when both network and behavior are embedded in a feedback loop. Coevolution should be the default assumption when dealing with social networks. Nevertheless, models capable of capturing coevolution are hard to estimate. Here, we will discuss two of such models: Stochastic Actor-Oriented Models (or Siena Models) (first introduced in @snijdersStochasticActorOriented1996; see also @snijdersStochasticActorOrientedModels2017) and Exponential-family Random Exponential-family Random Network Models [ERNMs,] a generalization of ERGMs [@wangUnderstandingNetworksExponentialfamily2023; @ernmsFellows2023].
+
+**Siena** Stochastic Actor-Oriented Models [SOAMs] or Siena Models are dynamic models of network and behavior that describe the transition of a network system within two or more time points. 
+
+**ERNMs** This model is closely related to ERGMs, with the difference that they incorporate a vertex-level output. Conceptually, it is moving from a having a random network, to a model where a given vertex feature and network are random:
+
+$$
+\Prergm(\Y=\y|\X=\x) \to \Prergm(\Y=\y, \X=\x)
+$$
+
+## Code example: Siena
+
+This example was adapted from the `RSiena` R package (see `?sienaGOF-auxiliary` page).We start by loading the package and taking a look at the data we will use:
+
+```{r}
+#| label: siena-data-struct
+library(RSiena)
+
+## Visualizing the adjacency matrix & behavior
+op <- par(mfrow=c(2, 2))
+image(s501, main = "Net: s501")
+image(s502, main = "Net: s502")
+hist(s50a[,1], main = "Beh1")
+hist(s50a[,2], main = "Beh2")
+par(op)
+```
+
+The next step is the data preparation process. `RSiena` does not receive raw data as is. We need to explicitly declare the networks and outcome variable. Siena models can also model network changes
+
+```{r}
+#| label: siena-data-prep
+## Initializing the dependent variable (network)
+mynet1 <- sienaDependent(array(c(s501, s502), dim=c(50, 50, 2)))
+mynet1
+mybeh  <- sienaDependent(s50a[,1:2], type="behavior")
+mybeh
+
+## Node-level covariates (artificial)
+mycov  <- c(rep(1:3,16),1,2)
+
+## Edge-level covariates (also artificial)
+mydycov <- matrix(rep(1:5, 500), 50, 50) 
+```
+
+```{r}
+#| label: siena-model-build
+#| collapse: true
+## Creating the data object
+mydata <- sienaDataCreate(mynet1, mybeh)
+
+## Adding the effects (first get them!)
+myeff <- getEffects(mydata)
+
+## Notice that Siena adds some default effects
+myeff
+
+## Adding a few extra effects (automatically prints them out)
+myeff <- includeEffects(myeff, transTies, cycle3)
+```
+
+To add more effects, first, call the function `effectsDocumentation(myeff)`. It will show you explicitly how to add a particular effect. For instance, if we wanted to add network exposure (`avExposure`,) under the documentation of `effectsDocumentation(myeff)` we need to pass the following arguments:
+
+```{r}
+#| label: siena-exposure
+## And now, exposure effect
+myeff <- includeEffects(
+  myeff,
+  avExposure,
+  # These last three are specified by effectsDocum...
+  name         = "mybeh",
+  interaction1 = "mynet1",
+  type         = "rate"
+  )
+```
+
+The next step involves creating the model with (`sienaAlgorithmCreate`,) where we specify all the parameters for fitting the model (e.g., MCMC steps.) Here, we modified the values of `n3` and `nsub` to half of the default values to reduce the time it would take to fit the model; yet this degrades the quality of the fit.
+
+```{r}
+#| label: siena-model-fit
+#| collapse: true
+#| cache: true
+## Shorter phases 2 and 3, just for example:
+myalgorithm <- sienaAlgorithmCreate(
+  nsub = 2, n3 = 500, seed = 122, projname = NULL
+  )
+ 
+## Fitting and printing the model
+ans <- siena07(
+  myalgorithm,
+  data = mydata, effects = myeff,
+  returnDeps = TRUE, batch = TRUE
+  )
+
+ans
+```
+
+As a rule of thumb, absolute t-values below 0.1 show good convergence, below 0.2 we say "reasonably well," and above is no convergence. Let's highlight two of the effects we have in our model
+
+1. Transitive ties (number five) are positive 0.78 with a t-value of smaller than 0.01. Thus, we say that the network has a tendency towards transitivity (balance) that is significant.
+
+2. Exposure effect (number seven) is also positive, but small, 0.03, but still significant (t-value of -0.01)
+
+:Like with ERGMs, we also do goodness-of-fit:
+
+```{r}
+#| label: siena-gof
+#| cache: true
+sienaGOF(ans, OutdegreeDistribution, varName="mynet1") |>
+  plot()
+sienaGOF(ans, BehaviorDistribution, varName = "mybeh") |> 
+  plot()
+```
+
+
+## Code example: ERNM
+
+To date, there is no CRAN release for the ERNM model. The only implementation I am aware of is one of the leading authors, which is available on GitHub: [https://github.com/fellstat/ernm](https://github.com/fellstat/ernm){target="_blank"}. Unfortunately, the current version of the package seems to be broken.
+
+Just like the ALAAM case, as ERNMs are closely related to ERGMS, building an example using the ERGM package could be a great opportunity for a class project!

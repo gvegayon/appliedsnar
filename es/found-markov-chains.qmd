@@ -1,0 +1,76 @@
+---
+date: 2024-09-07
+date-modified: 2026-12-08
+---
+
+# Cadena de Markov 
+
+::: {.callout-warning}
+## Nota de Traducción
+Esta versión del capítulo fue traducida de manera automática utilizando IA. El capítulo aún no ha sido revisado por un humano.
+:::
+
+
+Una Cadena de Markov es una secuencia de variables aleatorias en la cual la distribución condicional del $n$-ésimo elemento solo depende de $n-1$.
+
+## Algoritmo de Metropolis
+
+El Algoritmo de Metropolis, o MCMC de Metropolis, construye una Cadena de Markov que, bajo ciertas condiciones, converge a la distribución objetivo. La clave está en aceptar un movimiento propuesto de $\theta$ a $\theta'$ con 
+probabilidad igual a:
+
+$$
+r = \min\left(1, \frac{\Pr{\left(\theta'|D\right)}}{\Pr{\left(\theta|D\right)}}\right)
+$$
+
+La secuencia resultante converge a la distribución objetivo. Podemos probar
+convergencia mostrando que (a) la secuencia es ergódica y (b) la distribución posterior
+coincide con la distribución objetivo. La ergodicidad describe tres
+propiedades de una cadena:
+
+- Irreductibilidad: No hay probabilidad cero de transición entre cualquier par de estados.
+
+- Aperiodicidad: Como el término sugiere, la cadena no tiene períodos/secuencias repetitivos.
+
+- No transitoria: Transitoria se refiere a una cadena que tiene probabilidad no-cero de
+nunca regresar a un estado inicial.
+
+Las tres propiedades son alcanzadas por cualquier caminata aleatoria basada en una
+distribución de probabilidad bien definida, así que nos enfocaremos en mostrar que la posterior coincide
+con la distribución objetivo.
+
+<!--
+ La siguiente prueba fue adaptada de "Bayesian Data
+Analysis:" 
+    \begin{align*}
+
+\end{align*} -->
+
+## Metropolis-Hastings
+
+$$
+\min\left(1, \frac{\Pr{\left(d|\theta'\right)}\Pr{\left(\theta'\right)}\Pr{\left(\theta'|\theta\right)}}{\Pr{\left(d|\theta\right)}\Pr{\left(\theta\right)}\Pr{\left(\theta|\theta'\right)}}\right)
+$$
+
+Si la probabilidad de transición es simétrica, entonces la ecuación anterior se reduce
+al probabilidad de Metropolis.
+
+## MCMC libre de verosimilitud
+
+1. Inicializar el algoritmo con $\theta_0$, $\theta^* =\theta_0$--el estado aceptado actual,--y estadística de resumen observada $s_0 = S(D_{observados})$:
+
+2. Para $t = 1$ hasta $T$ hacer:
+
+    a. Extraer $\theta_t$ de la distribución de propuesta $J(\theta_t|\theta^*)$
+
+    b. Extraer datos simulados $D_t$ del modelo $M(\theta_t)$
+
+    c. Calcular las estadísticas de resumen $s_t = S(D_t)$
+
+    d. Aceptar el estado propuesto con probabilidad
+    <!-- $$
+    r = \min\left(1, \frac{\Pr{\left(s_0|s_t,\theta_t\right)}\Pr{\left(\theta_t\right)}\Pr{\left(\theta^*\to\theta_t\right)}}{\Pr{\left(s_0|s_{t-1\right)},\theta_{t-1}}\Pr{\left(\theta_{t-1\right)}}\Pr{\left(\theta_{t\right)}\to\theta^*}}\right)
+    $$ -->
+
+    Si se acepta, establecer $\theta^* = \theta_t$.
+
+    e. Siguiente $t$

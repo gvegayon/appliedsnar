@@ -1,0 +1,255 @@
+---
+date: 2024-09-07
+date-modified: 2026-12-08
+description: "Behavior and network coevolution: statistical models for how social networks and individual behavior shape each other over time, with worked R examples."
+aliases:
+  - part-01-03-behavior.html
+---
+
+# Behavior and coevolution
+
+:::{.content-hidden}
+{{< include math.tex >}}
+:::
+
+::: {.callout-note}
+All the content of this section was presented during the Escuela de Verano Sistemas Complejos 2024 at Universidad del Desarrollo. The original version can be found [here](https://gvegayon.github.io/networks-udd2024/){target="_blank"}.
+:::
+
+<!-- \newcommand{\bmi}[1]{\bm{{#1}}} -->
+\newcommand{\tpose}[1]{#1^{\mathbf{t}}}
+\newcommand{\Prergm}[0]{P_{\mathcal{Y}, \bm{{\theta}}}}
+\newcommand{\Y}[0]{\bm{{Y}}}
+\newcommand{\y}[0]{\bm{{y}}}
+\newcommand{\X}[0]{\bm{{X}}}
+\newcommand{\x}[0]{\bm{{x}}}
+\newcommand{\thetas}[0]{\bm{{\theta}}}
+<!-- \newcommand{\isone}[1]{\mathbb{1}\left(#1\right)} -->
+
+
+## Introduction
+
+This section focuses on inference involving network and a secondary outcome. While there are many ways of studying the coevolution or dependence between network and behavior, this section focuses on two classes of analysis: When the network is fixed and when both network and behavior influence each other.
+
+Whether we treat the network as given or endogenous sets the complexity of conducting statistical inference. Data analysis becomes much more straightforward if our research focuses on individual-level outcomes embedded in a network and not on the network itself. Here, we will deal with three particular cases: (1) when network effects are lagged, (2) egocentric networks, and (3) when network effects are contemporaneous.
+
+## Lagged exposure
+
+If we assume that network influence in the form of exposure is lagged, we have one of the most straightforward cases for network inference [@hayeSmokingDiffusionNetworks2019; @valenteDiffusionContagionProcesses2020; @valenteNetworkInfluencesPolicy2019]. Here, instead of dealing with convoluted statistical models, the problem reduces to estimating a simple linear regression model. Generally, lagged exposure effects look like this:
+
+$$
+y_{it} = \rho \left(\sum_{j\neq i}X_{ij}\right)^{-1}\left(\sum_{j\neq i}y_{jt-1} X_{ij}\right) + {\bm{{\theta}}}^{\mathbf{t}}\bm{{w_i}} + \varepsilon,\quad \varepsilon \sim \text{N}(0, \sigma^2)
+$$
+
+where $y_{it}$ is the outcome of individual $i$ at time $t$, $X_{ij}$ is the $ij$-th entry of the adjacency matrix, $\bm{{\theta}}$ is a vector of coefficients, $\bm{{w_i}}$ is a vector of features/covariates of individual $i$, and $\varepsilon_i$ is a normally distributed error. Here, the key component is $\rho$: the coefficient associated with the network exposure effect.
+
+The exposure statistic, $\left(\sum_{j\neq i}X_{ij}\right)^{-1}\left(\sum_{j\neq i}y_{jt-1} X_{ij}\right)$, is the weighted average of $i$'s neighbors' outcomes at time $t-1$. 
+
+## Code example: Lagged exposure
+
+The following code example shows how to estimate a lagged exposure effect using the `glm` function in R. The model we will simulate and estimate features a Bernoulli graph with 1,000 nodes and a density of 0.01.
+
+$$
+y_{it} = \theta_1 + \rho \text{Exposure}_{i,t-1} + \theta_2 w_i + \varepsilon
+$$
+  
+
+where $\text{Exposure}_{i,t-1}$ is the exposure statistic defined above, and $w_i$ is a vector of covariates.
+
+```{r}
+#| label: lagged-exposure
+## Simulating data
+n <- 1000
+time <- 2
+theta <- c(-1, 3)
+
+## Sampling a bernoilli network
+set.seed(3132)
+p <- 0.01
+X <- matrix(rbinom(n^2, 1, p), nrow = n)
+diag(X) <- 0
+
+## Covariate
+W <- matrix(rnorm(n), nrow = n)
+
+## Simulating the outcome
+rho <- 0.5
+Y0 <- cbind(rnorm(n))
+
+## The lagged exposure
+expo <- (X %*% Y0)/rowSums(X)
+Y1 <- theta[1] + rho * expo + W * theta[2] + rnorm(n)
+```
+
+Now we fit the model using GLM, in this case, linear Regression
+
+```{r}
+#| label: lagged-exposure-fit
+fit <- glm(Y1 ~ expo + W, family = "gaussian")
+summary(fit)
+```
+
+
+## Egocentric networks
+
+Generally, when we use egocentric networks and egos' outcomes, we are thinking in a model where one observation is the pair $(y_i, X_i)$, this is, the outcome of individual $i$ and the egocentric network of individual $i$. When such is the case, since (a) networks are independent across egos and (b) the networks are fixed, like the previous case, a simple linear regression model is enough to conduct the analyses. A typical model looks like this:
+
+$$
+\bm{{y}} = \tpose{\bm{{\theta}}_{x}}s(\bm{{X}}) + \tpose{\thetas}\bm{{w}} + \varepsilon,\quad \varepsilon \sim \text{N}(0, \sigma^2)
+$$
+
+Where $\bm{{y}}$ is a vector of outcomes, $\bm{{X}}$ is a matrix of egocentric networks, $\bm{{w}}$ is a vector of covariates, $\bm{{\theta}}$ is a vector of coefficients, and $\varepsilon$ is a vector of errors. The key component here is $s(\bm{{X}})$, which is a vector of sufficient statistics of the egocentric networks. For example, if we are interested in the number of ties, $s(\bm{{X}})$ is a vector of the number of ties of each ego.
+
+## Code example: Egocentric networks
+
+For this example, we will simulate a stream of 1,000 Bernoulli graphs looking into the probability of school dropout. Each network will have between 4 and 10 nodes and have a density of 0.4. The data-generating process is as follows:
+
+$$
+{\Pr{}}_{\bm{{\theta}}}\left(Y_i=1\right) = \text{logit}^{-1}\left(\thetas_x s(\bm{{X}}_i) \right)
+$$
+
+Where $s(X) \equiv \left(\text{density}, \text{n mutual ties}\right)$, and $\bm{{\theta}}_x = (0.5, -1)$. This model only features sufficient statistics. We start by simulating the networks
+
+```{r}
+#| label: egocentric-networks
+set.seed(331)
+n <- 1000
+sizes <- sample(4:10, n, replace = TRUE)
+
+## Simulating the networks
+X <- lapply(sizes, function(x) matrix(rbinom(x^2, 1, 0.4), nrow = x))
+X <- lapply(X, \(x) {diag(x) <- 0; x})
+
+## Inspecting the first 5
+head(X, 5)
+```
+
+Using the `ergm` R package [@R-ergm; @Hunter2008], we can extract the associated sufficient statistics of the egocentric networks:
+
+```{r}
+#| label: egocentric-networks-stats
+#| message: false
+#| warning: false
+#| cache: true
+library(ergm)
+stats <- lapply(X, \(x) summary_formula(x ~ density + mutual))
+
+## Turning the list into a matrix
+stats <- do.call(rbind, stats)
+
+## Inspecting the first 5
+head(stats, 5)
+```
+
+We now simulate the outcomes
+
+```{r}
+#| label: egocentric-networks-outcomes
+y <- rbinom(n, 1, plogis(stats %*% c(0.5, -1)))
+glm(y ~ stats, family = binomial(link = "logit")) |>
+  summary()
+```
+
+## Network effects are endogenous
+
+Here we have two different approaches: Spatial Autocorrelation [SAR], and 
+Autologistic actor attribute model [ALAAM] [@robinsNetworkModelsSocial2001b]. The first one is a generalization of the linear regression model that accounts for spatial dependence. The second is a close relative of ERGMs that treats covariates as endogenous and network as exogenous. Overall, ALAAMs are more flexible than SARs, but SARs are easier to estimate.
+
+**SAR** Formally, SAR models [see @lesageIntroductionSpatialEconometrics2008] can be used to estimate network exposure effects. The general form is:
+
+$$
+\bm{{y}} = \rho \bm{{W}} \bm{{y}} + \bm{{\theta}}^{\mathbf{t}} \bm{{X}} + \epsilon,\quad \epsilon \sim \text{MVN}(0, \Sigma)
+$$
+
+where $\bm{{y}}\equiv \{y_i\}$ is a vector of outcomes the outcome, $\rho$ is an autocorrelation coefficient, $\bm{{W}} \in \{w_{ij}\}$ is a row-stochastic square matrix of size $n$, $\bm{{\theta}}$ is a vector of model parameters, $\bm{{X}}$ is the corresponding matrix with exogenous variables, and $\epsilon$ is a vector of errors that distributes multivariate normal with mean 0 and covariance make$\Sigma$.[^notation] The SAR model is a generalization of the linear regression model that accounts for spatial dependence. The SAR model can be estimated using the `spatialreg` package in R [@Bivand2022].
+
+::: {.callout-tip}
+What is the appropriate network to use in the SAR model? According to @lesageBiggestMythSpatial2014, it is not very important. Since $(I_n - \rho \mathbf{W})^{-1} = \rho \mathbf{W} + \rho^2 \mathbf{W}^2 + \dots$.
+:::
+
+Although the SAR model was developed for spatial data, it is easy to apply it to network data. Furthermore, each entry of the vector $\bm{{Wy}}$ has the same definition as network exposure, namely
+
+$$
+\bm{{Wy}} \equiv \left\{\sum_{j}y_j w_{ij}\right\}_i
+$$
+
+Since $\bm{{W}}$ is row-stochastic, $\bm{{Wy}}$ is a weighted average of the outcome of the neighbors of $i$, *i.e.*, a vector of network exposures.
+
+**ALAAM** The simplest way we can think of this class of models is as if a given covariate switched places with the network in an ERGM, so the network is now fixed and the covariate is the random variable. While ALAAMs can also estimate network exposure effects, we can use them to build more complex models beyond exposure. The general form is:
+
+$$
+\Prcond{\bm{{Y}} = \bm{{y}}}{\bm{{W}},\bm{{X}}} = \exp{\left(\bm{{\theta}}^{\mathbf{t}}s(\bm{{y}},\bm{{W}}, \bm{{X}})\right)}\times\eta(\bm{{\theta}})^{-1}
+$$
+
+$$
+\eta(\bm{{\theta}}) = \sum_{\bm{{y}}}\exp{\left(\bm{{\theta}}^{\mathbf{t}}s(\bm{{y}},\bm{{W}}, \bm{{X}})\right)}
+$$
+
+Where $\bm{{Y}}\equiv \{y_i \in (0, 1)\}$ is a vector of binary individual outcomes, $\bm{{W}}$ denotes the social network, $\bm{{X}}$ is a matrix of exogenous variables, $\bm{{\theta}}$ is a vector of model parameters, $s(\bm{{y}},\bm{{W}}, \bm{{X}})$ is a vector of sufficient statistics, and $\eta(\bm{{\theta}})$ is a normalizing constant.
+
+
+## Code example: SAR
+
+Simulation of SAR models can be done using the following observation: Although the outcome shows on both sides of the equation, we can isolate it in one side and solve for it; formally:
+
+$$
+\bm{{y}} = \rho \bm{{X}} \bm{{y}} + \tpose{\bm{{\theta}}}\bm{{W}} + \varepsilon \implies \bm{{y}} = \left(\bm{{I}} - \rho \bm{{X}}\right)^{-1}\tpose{\bm{{\theta}}}\bm{{W}} + \left(\bm{{I}} - \rho \bm{{X}}\right)^{-1}\varepsilon
+$$
+
+The following code chunk simulates a SAR model with a Bernoulli graph with 1,000 nodes and a density of 0.01. The data-generating process is as follows:
+
+```{r}
+#| label: sar
+#| cache: true
+set.seed(4114)
+n <- 1000
+
+## Simulating the network
+p <- 0.01
+X <- matrix(rbinom(n^2, 1, p), nrow = n)
+
+## Covariate
+W <- matrix(rnorm(n), nrow = n)
+
+## Simulating the outcome
+rho <- 0.5
+library(MASS) # For the mvrnorm function
+
+## Identity minus rho * X
+X_rowstoch <- X / rowSums(X)
+I <- diag(n) - rho * X_rowstoch
+
+## The outcome
+Y <- solve(I) %*% (2 * W) + solve(I) %*% mvrnorm(1, rep(0, n), diag(n))
+```
+
+Using the `spatialreg` R package, we can fit the model using the `lagsarlm` function:
+
+```{r}
+#| label: sar-fit
+#| cache: true
+#| warning: false
+#| message: false
+library(spdep) # for the function mat2listw
+library(spatialreg)
+fit <- lagsarlm(
+  Y ~ W,
+  data  = as.data.frame(X),
+  listw = mat2listw(X_rowstoch)
+  )
+```
+
+```{r}
+#| label: sar-fit-summary
+#| cache: true
+## Using texreg to get a pretty print
+texreg::screenreg(fit, single.row = TRUE)
+```
+
+The interpretation of this model is almost the same as a linear regression, with the difference that we have the autocorrelation effect (`rho`). As expected, the model got an estimate close enough to the population parameter: $\rho = 0.5$.
+
+## Code example: ALAAM
+
+To date, there is no R package implementing the ALAAM framework. Nevertheless, you can fit ALAAMs using the PNet software developed by the Melnet group at the University of Melbourne (click [here](https://www.melnet.org.au/pnet/){target="_blank"}).
+
+Because of the similarities, ALAAMs can be implemented using ERGMs. Because of the novelty of it, the coding example will be left as a potential class project. We will post a fully-featured example after the workshop.

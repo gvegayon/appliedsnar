@@ -1,0 +1,175 @@
+---
+date: 2024-06-27
+date-modified: 2026-12-08
+---
+
+# Model Goodness-of-Fit
+
+:::{.content-hidden}
+{{< include math.tex >}}
+:::
+
+```{r}
+#| echo: false
+#| label: 01-04-setup
+knitr::opts_chunk$set(collapse = TRUE)
+```
+
+```{r}
+#| include: false
+library(ergm)
+load("ergm.rda")
+```
+
+
+In raw terms, once each chain has reached stationary distribution, we can say that there are no problems with autocorrelation and that each sample point is iid. The latter implies that, since we are running the model with more than one chain, we can use all the samples (chains) as a single dataset.
+
+> Recent changes in the ergm estimation algorithm mean that these plots can no longer be used to ensure that the mean statistics from the model match the observed network statistics. For that functionality, please use the GOF command: `gof(object, GOF=~model)`.
+>
+> ---?ergm::mcmc.diagnostics
+
+Since `ans2` is the best model, let's look at the GOF statistics. First, let's see how the MCMC did. We can use the `mcmc.diagnostics` function included in the package. The function is a wrapper of a couple of functions from the `coda` package [@R-coda], which are called upon the `$sample` object holding the *centered* statistics from the sampled networks. At first, it can be confusing to look at the `$sample` object; it neither matches the observed statistics nor the coefficients. 
+
+When calling `mcmc.diagnostics(ans2, centered = FALSE)`, you will see many outputs, including a couple of plots showing the trace and posterior distribution of the *uncentered* statistics (`centered = FALSE`). The following code chunks will reproduce the output from the `mcmc.diagnostics` function step by step using the coda package. First, we need to *uncenter* the sample object:
+
+```{r ergm-uncentering}
+# Getting the centered sample
+sample_centered <- ans2$sample
+
+# Getting the observed statistics and turning it into a matrix so we can add it
+# to the samples
+observed <- summary(ans2$formula)
+observed <- matrix(
+  observed,
+  nrow  = nrow(sample_centered[[1]]),
+  ncol  = length(observed),
+  byrow = TRUE
+  )
+
+# Now we uncenter the sample
+sample_uncentered <- lapply(sample_centered, function(x) {
+  x + observed
+})
+
+# We have to make it an mcmc.list object
+sample_uncentered <- coda::mcmc.list(sample_uncentered)
+```
+
+Under the hood:
+
+1. _Empirical means and sd, and quantiles_: 
+
+```{r coda-summary}
+summary(sample_uncentered)
+```
+
+2. _Cross correlation_: 
+
+```{r coda-corr}
+coda::crosscorr(sample_uncentered)
+```
+
+3. Autocorrelation_: For now, we will only look at autocorrelation for chain one. Autocorrelation should be small (in a general MCMC setting). If autocorrelation is high, then it means that your sample is not idd (no Markov property). A way to solve this is *thinning* the sample.
+
+```{r coda-autocorr}
+coda::autocorr(sample_uncentered)[[1]]
+```
+
+4. _Geweke Diagnostic_: From the function's help file:
+  
+  > "If the samples are drawn from the stationary distribution of the chain, the two means are equal and Geweke's statistic has an asymptotically standard normal distribution. [...]
+  The Z-score is calculated under the assumption that the two parts of the chain are asymptotically independent, which requires that the sum of frac1 and frac2 be strictly less than 1.""
+  >
+  > ---?coda::geweke.diag 
+  
+  Let's take a look at a single chain:
+    
+```{r coda-geweke.diag}
+coda::geweke.diag(sample_uncentered)[[1]]
+```
+
+5. _(not included) Gelman Diagnostic_: From the function's help file:
+    
+  > Gelman and Rubin (1992) propose a general approach to monitoring convergence of MCMC output in which m > 1 parallel chains are run with starting values that are overdispersed relative to the posterior distribution. Convergence is diagnosed when the chains have ‘forgotten’ their initial values, and the output from all chains is indistinguishable. The gelman.diag diagnostic is applied to a single variable from the chain. It is based a comparison of within-chain and between-chain variances, and is similar to a classical analysis of variance.
+  > ---?coda::gelman.diag
+  
+  As a difference from the previous diagnostic statistic, this uses all chains simultaneously:
+  
+```{r coda-gelman.diag}
+coda::gelman.diag(sample_uncentered)
+```
+  
+  As a rule of thumb, values in the $[.9,1.1]$ are good.
+ 
+One nice feature of the `mcmc.diagnostics` function is the nice trace and posterior distribution plots that it generates. If you have the R package `latticeExtra` [@R-latticeExtra], the function will override the default plots used by `coda::plot.mcmc` and use lattice instead, creating nicer-looking plots. The next code chunk calls the `mcmc.diagnostic` function, but we suppress the rest of the output (see figure @fig-coda-plots).
+
+
+```{r}
+#| label: fig-coda-plots
+#| fig-align: center
+#| fig-cap: "Trace and posterior distribution of sampled network statistics."
+# [2022-03-13] This line is failing for what it could be an ergm bug
+# mcmc.diagnostics(ans0, center = FALSE) # Suppressing all the output
+```
+
+
+If we call the function `mcmc.diagnostics`, this message appears at the end:
+
+> MCMC diagnostics shown here are from the last round of simulation, prior to computation of final parameter estimates. Because the final estimates are refinements of those used for this simulation run, these diagnostics may understate model performance. To directly assess the performance of the final model on in-model statistics, please use the GOF command: gof(ergmFitObject, GOF=~model).
+>
+> ---`mcmc.diagnostics(ans0)`
+
+Not that bad (although the `mutual` term could do better)!^[The statnet wiki website as a very nice example of (very) bad and good MCMC diagnostics plots [here](https://statnet.org/trac/raw-attachment/wiki/Resources/ergm.fit.diagnostics.pdf).] First, observe that in the figure, we see four different lines; why is that? Since we were running in parallel using four cores, the algorithm ran four chains of the MCMC algorithm. An eyeball test is to see if all the chains moved at about the same place; in such a case, we can start thinking about model convergence from the MCMC perspective.
+
+Once we are sure to have reach convergence on the MCMC algorithm, we can start thinking about how well does our model predicts the observed network's proterties. Besides the statistics that define our ERGM, the `gof` function's default behavior show GOF for:
+
+a.  In degree distribution,
+b.  Out degree distribution,
+c.  Edge-wise shared partners, and
+d.  Geodesics
+
+Let's take a look at it
+
+```{r checking-gof, cache = TRUE, fig.pos='!h'}
+# Computing and printing GOF estatistics
+ans_gof <- gof(ans2)
+ans_gof
+
+# Plotting GOF statistics
+plot(ans_gof)
+```
+
+Try the following configuration instead
+
+```r
+ans0_bis <- ergm(
+  network_111 ~
+    edges +
+    nodematch("hispanic") +
+    nodematch("female1") +
+    mutual + 
+    esp(0:3) + 
+    idegree(0:10)
+    ,
+  control = control.ergm(
+    seed        = 1,
+    MCMLE.maxit = 15,
+    parallel    = 4,
+    CD.maxit    = 15,
+    MCMC.samplesize = 2048*4,
+    MCMC.burnin = 30000,
+    MCMC.interval = 2048*4
+    )
+  )
+```
+
+Increase the sample size, so the curves are smoother, longer intervals (thinning), which reduces autocorrelation, and a larger burin. All this together to improve the Gelman test statistic. We also added idegree from 0 to 10, and esp from 0 to 3 to explicitly match those statistics in our model.
+
+![An example of a terrible ERGM (no convergence at all). Also, a good example of why running multiple chains can be useful](img/awful-chains.png){fig-align="center" fig-alt="MCMC diagnostics for a non-converging ERGM. Trace plots for the nodematch.eversmk1, gwesp, and gwesp.decay statistics show four chains drifting apart instead of mixing, and the matching density plots show four separate, non-overlapping modes."}
+
+
+## More on MCMC convergence
+
+For more on this issue, I recommend reviewing [chapter 1](http://www.mcmchandbook.net/HandbookChapter1.pdf) and [chapter 6](http://www.mcmchandbook.net/HandbookChapter6.pdf) from the Handbook of MCMC [@brooks2011]. Both chapters are free to download from the [book's website](http://www.mcmchandbook.net/HandbookSampleChapters.html).
+
+For GOF take a look at section 6 of [ERGM 2016 Sunbelt tutorial](https://statnet.csde.washington.edu/trac/raw-attachment/wiki/Sunbelt2016/ergm_tutorial.html), and for a more technical review, you can take a look at [@HunterJASA2008].

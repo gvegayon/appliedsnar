@@ -7,7 +7,7 @@ description: "Preface to Applied Network Science with R, a free and fully reprod
 \renewcommand{\Pr}[1]{\text{Pr}\left(#1\right)}
 \renewcommand{\exp}[1]{\text{exp}\left\{#1\right\}}
 
-# Preface
+# Preface {.unnumbered}
 
 Statistical methods for networked systems are present in most disciplines. Despite language differences between areas, many methods developed to study specific problems can be helpful outside their original context; this is the premise of this book. **Applied Network Science with R** provides examples using the R programming language to study networked systems. Although most cases deal with social network analysis, the methods presented here can be applied to contexts such as biological networks, transportation networks, and many others.
 

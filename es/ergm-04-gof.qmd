@@ -1,0 +1,176 @@
+---
+date: 2024-06-27
+date-modified: 2026-12-08
+---
+
+# Bondad de Ajuste del Modelo
+
+:::{.content-hidden}
+{{< include math.tex >}}
+:::
+
+```{r}
+#| echo: false
+#| label: 01-04-setup
+knitr::opts_chunk$set(collapse = TRUE)
+```
+
+```{r}
+#| include: false
+library(ergm)
+load("ergm.rda")
+```
+
+
+En términos brutos, una vez que cada cadena ha alcanzado la distribución estacionaria, podemos decir que no hay problemas con la autocorrelación y que cada punto de muestra es iid. Esto último implica que, dado que estamos ejecutando el modelo con más de una cadena, podemos usar todas las muestras (cadenas) como un solo conjunto de datos.
+
+> Cambios recientes en el algoritmo de estimación de ergm significan que estos gráficos ya no pueden usarse para asegurar que las estadísticas medias del modelo coincidan con las estadísticas de red observadas. Para esa funcionalidad, por favor usa el comando GOF: `gof(object, GOF=~model)`.
+>
+> ---?ergm::mcmc.diagnostics
+
+Dado que `ans2` es el mejor modelo, veamos las estadísticas GOF. Primero, veamos cómo se comportó el MCMC. Podemos usar la función `mcmc.diagnostics` incluida en el paquete. La función es un envoltorio de un par de funciones del paquete `coda` [@R-coda], que son llamadas sobre el objeto `$sample` que contiene las estadísticas *centradas* de las redes muestreadas. Al principio, puede ser confuso mirar el objeto `$sample`; no coincide ni con las estadísticas observadas ni con los coeficientes. 
+
+Cuando se llama `mcmc.diagnostics(ans2, centered = FALSE)`, verás muchas salidas, incluyendo un par de gráficos mostrando la traza y distribución posterior de las estadísticas *no centradas* (`centered = FALSE`). Los siguientes fragmentos de código reproducirán la salida de la función `mcmc.diagnostics` paso a paso usando el paquete coda. Primero, necesitamos *descentrar* el objeto de muestra:
+
+```{r ergm-uncentering}
+# Obteniendo la muestra centrada
+sample_centered <- ans2$sample
+
+# Obteniendo las estadísticas observadas y convirtiéndolas en una matriz para que podamos agregarlas
+# a las muestras
+observed <- summary(ans2$formula)
+observed <- matrix(
+  observed,
+  nrow  = nrow(sample_centered[[1]]),
+  ncol  = length(observed),
+  byrow = TRUE
+  )
+
+# Ahora descentramos la muestra
+sample_uncentered <- lapply(sample_centered, function(x) {
+  x + observed
+})
+
+# Tenemos que hacer de esto un objeto mcmc.list
+sample_uncentered <- coda::mcmc.list(sample_uncentered)
+```
+
+Bajo el capó:
+
+1. _Medias empíricas y sd, y cuantiles_: 
+
+```{r coda-summary}
+summary(sample_uncentered)
+```
+
+2. _Correlación cruzada_: 
+
+```{r coda-corr}
+coda::crosscorr(sample_uncentered)
+```
+
+3. _Autocorrelación_: Por ahora, solo veremos la autocorrelación para la cadena uno. La autocorrelación debería ser pequeña (en un entorno MCMC general). Si la autocorrelación es alta, entonces significa que tu muestra no es idd (no hay propiedad de Markov). Una forma de resolver esto es *adelgazar* la muestra.
+
+```{r coda-autocorr}
+coda::autocorr(sample_uncentered)[[1]]
+```
+
+4. _Diagnóstico de Geweke_: Del archivo de ayuda de la función:
+  
+  > "Si las muestras se extraen de la distribución estacionaria de la cadena, las dos medias son iguales y la estadística de Geweke tiene una distribución normal estándar asintóticamente. [...]
+  El Z-score se calcula bajo la suposición de que las dos partes de la cadena son asintóticamente independientes, lo que requiere que la suma de frac1 y frac2 sea estrictamente menor que 1."
+  >
+  > ---?coda::geweke.diag 
+  
+  Echemos un vistazo a una sola cadena:
+    
+```{r coda-geweke.diag}
+coda::geweke.diag(sample_uncentered)[[1]]
+```
+
+5. _(no incluido) Diagnóstico de Gelman_: Del archivo de ayuda de la función:
+    
+  > Gelman y Rubin (1992) proponen un enfoque general para monitorear la convergencia de salida MCMC en el que se ejecutan m > 1 cadenas paralelas con valores iniciales que están sobre-dispersos relativo a la distribución posterior. La convergencia se diagnostica cuando las cadenas han 'olvidado' sus valores iniciales, y la salida de todas las cadenas es indistinguible. El diagnóstico gelman.diag se aplica a una sola variable de la cadena. Se basa en una comparación de varianzas dentro de cadena y entre cadenas, y es similar a un análisis de varianza clásico.
+  > ---?coda::gelman.diag
+  
+  Como diferencia del estadístico de diagnóstico anterior, este usa todas las cadenas simultáneamente:
+  
+```{r coda-gelman.diag}
+coda::gelman.diag(sample_uncentered)
+```
+  
+  Como regla general, valores en el $[.9,1.1]$ son buenos.
+ 
+Una característica agradable de la función `mcmc.diagnostics` son los gráficos bonitos de traza y distribución posterior que genera. Si tienes el paquete de R `latticeExtra` [@R-latticeExtra], la función anulará los gráficos predeterminados usados por `coda::plot.mcmc` y usará lattice en su lugar, creando gráficos de mejor apariencia. El siguiente fragmento de código llama la función `mcmc.diagnostic`, pero suprimimos el resto de la salida (ver figura @fig-coda-plots).
+
+
+```{r}
+#| label: fig-coda-plots
+#| fig-align: center
+#| fig-cap: "Traza y distribución posterior de estadísticas de red muestreadas."
+# [2022-03-13] Esta línea está fallando por lo que podría ser un error de ergm
+# mcmc.diagnostics(ans0, center = FALSE) # Suprimiendo toda la salida
+```
+
+
+Si llamamos la función `mcmc.diagnostics`, este mensaje aparece al final:
+
+> Los diagnósticos MCMC mostrados aquí son de la última ronda de simulación, previo al cálculo de las estimaciones finales de parámetros. Porque las estimaciones finales son refinamientos de aquellas usadas para esta ejecución de simulación, estos diagnósticos pueden subestimar el rendimiento del modelo. Para evaluar directamente el rendimiento del modelo final en estadísticas del modelo, por favor usa el comando GOF: gof(ergmFitObject, GOF=~model).
+>
+> ---`mcmc.diagnostics(ans0)`
+
+¡No está tan mal (aunque el término `mutual` podría hacerlo mejor)!^[El sitio web wiki de statnet tiene un ejemplo muy agradable de gráficos de diagnóstico MCMC (muy) malos y buenos [aquí](https://statnet.org/trac/raw-attachment/wiki/Resources/ergm.fit.diagnostics.pdf).] Primero, observa que en la figura, vemos cuatro líneas diferentes; ¿por qué es eso? Dado que estábamos ejecutando en paralelo usando cuatro núcleos, el algoritmo ejecutó cuatro cadenas del algoritmo MCMC. Una prueba visual es ver si todas las cadenas se movieron más o menos al mismo lugar; en tal caso, podemos empezar a pensar sobre convergencia del modelo desde la perspectiva MCMC.
+
+Una vez que estamos seguros de haber alcanzado convergencia en el algoritmo MCMC, podemos empezar a pensar sobre qué tan bien nuestro modelo predice las propiedades de la red observada. Además de las estadísticas que definen nuestro ERGM, el comportamiento predeterminado de la función `gof` muestra GOF para:
+
+a.  Distribución de grado de entrada,
+b.  Distribución de grado de salida,
+c.  Socios compartidos por enlace, y
+d.  Geodésicas
+
+Echemos un vistazo
+
+```{r checking-gof, cache = TRUE, fig.pos='!h'}
+# Calculando e imprimiendo estadísticas GOF
+ans_gof <- gof(ans2)
+ans_gof
+
+# Graficando estadísticas GOF
+plot(ans_gof)
+```
+
+Prueba la siguiente configuración en su lugar
+
+```r
+ans0_bis <- ergm(
+  network_111 ~
+    edges +
+    nodematch("hispanic") +
+    nodematch("female1") +
+    mutual + 
+    esp(0:3) + 
+    idegree(0:10)
+    ,
+  constraints = ~bd(maxout = 19),
+  control = control.ergm(
+    seed        = 1,
+    MCMLE.maxit = 15,
+    parallel    = 4,
+    CD.maxit    = 15,
+    MCMC.samplesize = 2048*4,
+    MCMC.burnin = 30000,
+    MCMC.interval = 2048*4
+    )
+  )
+```
+
+Aumentar el tamaño de muestra, para que las curvas sean más suaves, intervalos más largos (adelgazamiento), lo que reduce la autocorrelación, y un quemado más grande. Todo esto junto para mejorar la estadística de prueba de Gelman. También agregamos idegree del 0 al 10, y esp del 0 al 3 para coincidir explícitamente con esas estadísticas en nuestro modelo.
+
+![Un ejemplo de un ERGM terrible (no hay convergencia en absoluto). También, un buen ejemplo de por qué ejecutar múltiples cadenas puede ser útil](img/awful-chains.png){fig-align="center" fig-alt="Diagnósticos MCMC de un ERGM que no converge. Los gráficos de traza de los estadísticos nodematch.eversmk1, gwesp y gwesp.decay muestran cuatro cadenas que se separan en lugar de mezclarse, y las densidades correspondientes muestran cuatro modas separadas que no se traslapan."}
+
+
+## Más sobre convergencia MCMC
+
+Para más sobre este tema, recomiendo revisar [capítulo 1](http://www.mcmchandbook.net/HandbookChapter1.pdf) y [capítulo 6](http://www.mcmchandbook.net/HandbookChapter6.pdf) del Manual de MCMC [@brooks2011]. Ambos capítulos están disponibles para descarga gratuita desde el [sitio web del libro](http://www.mcmchandbook.net/HandbookSampleChapters.html).
+
+Para GOF echa un vistazo a la sección 6 del [tutorial ERGM 2016 Sunbelt](https://statnet.csde.washington.edu/trac/raw-attachment/wiki/Sunbelt2016/ergm_tutorial.html), y para una revisión más técnica, puedes echar un vistazo a [@HunterJASA2008].
