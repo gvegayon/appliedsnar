@@ -16,7 +16,7 @@ description: "Release notes and change log for Applied Network Science with R, l
 - Power chapter:
   - Fixed the order of the elements in the contingency table of error types.
   - New Example 3: power and sample size for a linear regression coefficient, with analytical and simulation-based solutions.
-  - New section on power and sample size for maximum likelihood estimators ($H_0: \theta = 0$ vs $H_1: \theta = \theta^*$), including the general formula $n = I(\theta^*)^{-1}(Z_{1-\alpha/2} + Z_{1-\beta})^2/(\theta^*)^2$, a revisit of the linear regression example, and a new example for a logistic regression coefficient.
+  - New section on power and sample size for maximum likelihood estimators ($H_0: \theta = 0$ vs $H_1: \theta = \theta_0$), including the general formula $n^* = (Z_{1-\alpha/2} + Z_{1-\beta})^2/(I(\theta_0)\theta_0^2)$, a revisit of the linear regression example, and a new example for a logistic regression coefficient.
 
 - Equations now render in the Typst PDF: bare `align*`/`equation` environments, which Typst silently dropped, are now wrapped in `$$` (using `aligned`), and `\vphantom`-based conditional bars were replaced by `\middle|`.
 
