@@ -1,0 +1,119 @@
+---
+date: 2024-06-27
+date-modified: 2026-12-08
+---
+
+# Estimation of ERGMs
+
+:::{.content-hidden}
+{{< include math.tex >}}
+:::
+
+
+The ultimate goal is to perform statistical inference on the proposed model. In a *standard* setting, we could use Maximum Likelihood Estimation (MLE), which consists of finding the model parameters $\theta$ that, given the observed data, maximize the likelihood of the model. For the latter, we generally use [Newton's method](https://en.wikipedia.org/wiki/Newton%27s_method_in_optimization). Newton's method requires computing the model's log-likelihood, which can be challenging in ERGMs.
+
+For ERGMs, since part of the likelihood involves a normalizing constant that is a function of all possible networks, this is not as straightforward as in the regular setting. Because of this, most estimation methods rely on simulations.
+
+In `statnet`, the default estimation method is based on a method proposed by [@Geyer1992], Markov-Chain MLE, which uses Markov-Chain Monte Carlo for simulating networks and a modified version of the Newton-Raphson algorithm to estimate the parameters.
+
+The idea of MC-MLE for this family of statistical models is to approximate the expectation of normalizing constant ratios using the law of large numbers. In particular, the following:
+
+$$
+\begin{aligned}
+\frac{\kappa\left(\theta,\mathcal{Y}\right)}{\kappa\left(\theta_0,\mathcal{Y}\right)} & = 
+  \frac{
+    \sum_{\mathbf{y}\in\mathcal{Y}}\exp{\theta^{\text{T}}\mathbf{g}(\mathbf{y})}}{ 
+    \sum_{\mathbf{y}\in\mathcal{Y}}\exp{\theta_0^{\text{T}}\mathbf{g}(\mathbf{y})} 
+  } \\
+& = \sum_{\mathbf{y}\in\mathcal{Y}}\left( %
+  \frac{1}{%
+    \sum_{\mathbf{y}\in\mathcal{Y}\exp{\theta_0^{\text{T}}\mathbf{g}(\mathbf{y})}}%
+  } \times %
+  \exp{\theta^{\text{T}}\mathbf{g}(\mathbf{y})} %
+  \right) \\
+& = \sum_{\mathbf{y}\in\mathcal{Y}}\left( %
+  \frac{\exp{\theta_0^{\text{T}}\mathbf{g}(\mathbf{y})}}{%
+    \sum_{\mathbf{y}\in\mathcal{Y}\exp{\theta_0^{\text{T}}\mathbf{g}(\mathbf{y})}}%
+  } \times %
+  \exp{(\theta - \theta_0)^{\text{T}}\mathbf{g}(\mathbf{y})} %
+  \right) \\
+& = \sum_{\mathbf{y}\in\mathcal{Y}}\left( %
+  \Pr{Y = y|\mathcal{Y}, \theta_0} \times %
+  \exp{(\theta - \theta_0)^{\text{T}}\mathbf{g}(\mathbf{y})} %
+  \right) \\
+& = \text{E}_{\theta_0}\left(\exp{(\theta - \theta_0)^{\text{T}}\mathbf{g}(\mathbf{y})} \right)
+\end{aligned}
+$$
+
+In particular, the MC-MLE algorithm uses this fact to maximize the log-likelihood ratio. Instead of maximizing the log-likelihood $l(\theta)$ directly, we maximize its difference with respect to the log-likelihood evaluated at an arbitrary value $\theta_0$. Since $l(\theta_0)$ does not depend on $\theta$, both problems have the same solution. Moreover, the MLE $\hat\theta$ is, by definition, the value with the largest log-likelihood: for any $\theta_0 \neq \hat\theta$, $l(\hat\theta) - l(\theta_0) > 0$. In other words, the objective function reaches its maximum at $\hat\theta$ and decreases as we move away from it, a concave shape, which is precisely what we need for maximum likelihood estimation (we confirm this below with the Hessian). The objective function itself can be approximated by simulating $m$ networks from the distribution with parameter $\theta_0$:
+
+$$
+l(\theta) - l(\theta_0) \approx (\theta - \theta_0)^{\text{T}}\mathbf{g}(\mathbf{y}_{obs}) - 
+\text{log}{\left[\frac{1}{m}\sum_{i = 1}^m\exp{(\theta-\theta_0)^{\text{T}}\mathbf{g}(\mathbf{Y}_i)}\right]}
+$$ {#eq-mcmle-objective}
+
+## The gradient and the Hessian {#sec-mcmle-gradient-hessian}
+
+Newton's method requires the first and second derivatives of the objective function: the gradient (also known as the score function) and the Hessian. To simplify notation, write $g_k(\cdot)$ for the $k$-th element of $\mathbf{g}(\cdot)$ and define the weights $w_i \equiv \exp{(\theta-\theta_0)^{\text{T}}\mathbf{g}(\mathbf{Y}_i)}$, so that $\partial w_i/\partial \theta_k = g_k(\mathbf{Y}_i)w_i$.
+
+**The gradient.** Differentiating @eq-mcmle-objective with respect to $\theta_k$ (the factor $1/m$ cancels out):
+
+$$
+\frac{\partial}{\partial\theta_k}\left[l(\theta) - l(\theta_0)\right] \approx
+g_k(\mathbf{y}_{obs}) - \frac{\sum_{i=1}^m g_k(\mathbf{Y}_i) w_i}{\sum_{i=1}^m w_i}
+$$
+
+This expression still depends on $\theta$ through the weights. (Had we used the exact likelihood, we would get the same expression with the sum over the $m$ simulated networks replaced by a sum over all of $\mathcal{Y}$, i.e., $g_k(\mathbf{y}_{obs}) - \text{E}_{\theta}\left(g_k(\mathbf{Y})\right)$.) Evaluating it at $\theta = \theta_0$, every weight equals $\exp{0} = 1$, and the gradient simplifies to the observed sufficient statistic minus the mean of the simulated sufficient statistics:
+
+$$
+\left.\frac{\partial}{\partial\theta_k}\left[l(\theta) - l(\theta_0)\right]\right|_{\theta = \theta_0} \approx
+g_k(\mathbf{y}_{obs}) - \frac{1}{m}\sum_{i=1}^m g_k(\mathbf{Y}_i)
+$$
+
+At the MLE, the gradient is zero, so the observed statistics match, on average, the statistics of the networks simulated from the model.
+
+**The Hessian.** We now differentiate the gradient with respect to $\theta_j$. Using the quotient rule:
+
+$$
+\begin{aligned}
+\frac{\partial^2}{\partial\theta_k\partial\theta_j}\left[l(\theta) - l(\theta_0)\right] & \approx
+-\frac{\sum_{i=1}^m g_k(\mathbf{Y}_i)g_j(\mathbf{Y}_i) w_i}{\sum_{i=1}^m w_i} \\
+& \quad + \frac{\left(\sum_{i=1}^m g_k(\mathbf{Y}_i) w_i\right)\left(\sum_{i=1}^m g_j(\mathbf{Y}_i) w_i\right)}{\left(\sum_{i=1}^m w_i\right)^2}
+\end{aligned}
+$$
+
+Again, evaluating at $\theta = \theta_0$ sets all weights to one, so $\sum_i w_i = m$ and:
+
+$$
+\begin{aligned}
+\left.\frac{\partial^2}{\partial\theta_k\partial\theta_j}\left[l(\theta) - l(\theta_0)\right]\right|_{\theta = \theta_0} & \approx
+-\frac{m\sum_{i=1}^m g_k(\mathbf{Y}_i)g_j(\mathbf{Y}_i)}{m^2} \\
+& \quad + \frac{\left(\sum_{i=1}^m g_k(\mathbf{Y}_i)\right)\left(\sum_{i=1}^m g_j(\mathbf{Y}_i)\right)}{m^2} \\
+& = -\left[
+  \frac{1}{m}\sum_{i=1}^m g_k(\mathbf{Y}_i)g_j(\mathbf{Y}_i) -
+  \bar{g}_k\bar{g}_j
+\right],\quad \bar{g}_k \equiv \frac{1}{m}\sum_{i=1}^m g_k(\mathbf{Y}_i)
+\end{aligned}
+$$
+
+The term in brackets is the (sample) covariance between the $k$-th and $j$-th sufficient statistics of the simulated networks. Hence, the Hessian equals minus the variance-covariance matrix of the sufficient statistics under the model; equivalently, the information matrix is that variance-covariance matrix. Because a variance-covariance matrix is positive semi-definite, the Hessian is negative semi-definite, which confirms that the objective function is concave. Putting both pieces together, the Newton step used to update the parameters becomes:
+
+$$
+\theta^{(t+1)} = \theta^{(t)} + \widehat{\text{Var}}_{\theta^{(t)}}\left(\mathbf{g}(\mathbf{Y})\right)^{-1}\left[\mathbf{g}(\mathbf{y}_{obs}) - \bar{\mathbf{g}}\right]
+$$
+
+where both the variance-covariance matrix and the mean $\bar{\mathbf{g}}$ are computed from the networks simulated under $\theta_0 = \theta^{(t)}$.
+
+For more details, see [@Hunter2008]. A sketch of the algorithm follows:
+
+1.  Initialize the algorithm with an initial guess of $\theta$, call it $\theta^{(t)}$ (must be a rather OK guess)
+
+2. While (no convergence) do:
+    
+  a. Using $\theta^{(t)}$, simulate $M$ networks by means of small changes in the $\mathbf{Y}_{obs}$ (the observed network). This part is done by using an importance-sampling method which weights each proposed network by its likelihood conditional on $\theta^{(t)}$
+  
+  b. With the networks simulated, we can do the Newton step to update the parameter $\theta^{(t)}$ (this is the iteration part in the `ergm` package): $\theta^{(t)}\to\theta^{(t+1)}$.
+  
+  c. If convergence has been reached (which usually means that $\theta^{(t)}$ and $\theta^{(t + 1)}$ are not very different), then stop; otherwise, go to step a.
+
+@lusherExponentialRandomGraph2013;@admiraal2006;@Snijders2002;@Wang2009 provides details on the algorithm used by PNet (the same as the one used in `RSiena`), and @lusherExponentialRandomGraph2013 provides a short discussion on the differences between `ergm` and `PNet`. 

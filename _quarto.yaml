@@ -6,13 +6,13 @@ execute:
   cache: false
 
 book:
-  version: 2026.02.18
+  version: 2026.12.07
   google-analytics: G-30X6YBX6FJ
   title: Applied Network Science with R
   author: George G. Vega Yon, Ph.D.
   language: en
   original-date: 2018-01-19
-  date: 2026-02-18
+  date: 2026-12-07
   cover-image: img/front-page-dalle.png
   cover-image-alt: 'An AI image generated with Bing: Draw an image of a social network. Include a person examining the network and holding a laptop in one hand. The laptop should have the logo of the R programming language.'
   description: 'A free, open-source book on applied network science with R, covering network data processing, visualization, simulation, ERGMs, STERGMs, netdiffuseR, and statistical inference for social and biological networks.'
@@ -36,29 +36,35 @@ book:
 
   chapters: 
     - index.qmd
-    - part-01-01-intro.qmd
-    - part-01-02-the-basics.qmd
+    - intro.qmd
+    - r-basics.qmd
     - part: "**Applications**"
       chapters:
-        - part-01-03-week-1-sns-study.qmd
-        - part-01-06-network-simulation-and-viz.qmd
-        - part-01-07-egonets.qmd
-        - part-01-09-netdiffuser.qmd
-    - part: "**Statistical inference**"
-      chapters: 
-        - part-01-03-behavior.qmd
-        - part-01-04-ergms.qmd
-        - part-01-05-ergms-constrains.qmd
-        - part-01-05-stergm.qmd
-        - part-01-08-netboot.qmd
-        - part-01-10-siena.qmd
-        - part-01-11-power.qmd
+        - app-school-networks.qmd
+        - app-simulation-viz.qmd
+        - app-egonets.qmd
+        - app-netdiffuser.qmd
     - part: "**Foundations**"
       chapters:
-        - part-02-10-statistical-foundations.qmd
-        - part-02-11-power.qmd
+        - found-bayes.qmd
+        - found-markov-chains.qmd
+        - found-power.qmd
+        - found-power-mle.qmd
+    - part: "**Statistical inference**"
+      chapters:
+        - inf-behavior.qmd
+        - inf-coevolution.qmd
+        - inf-netboot.qmd
+        - inf-network-power.qmd
+    - part: "**Exponential Random Graph Models**"
+      chapters:
+        - ergm-01-model.qmd
+        - ergm-02-estimation.qmd
+        - ergm-03-package.qmd
+        - ergm-04-gof.qmd
+        - ergm-05-constraints.qmd
   appendices:
-    - part-03-12-data-appendix.qmd
+    - appendix-data.qmd
     - references.qmd
     - news.qmd
   downloads:
@@ -73,15 +79,6 @@ format:
   html:
     html-math-method: katex
     toc: true
-    number-sections: false
+    number-sections: true
     theme: cerulean
-  pdf:
-    geometry: 
-      - top=1in
-      - bottom=1in
-      - left=1in
-      - right=1in
-    fontsize: 12pt
-    fontenc: T1
-    include-in-header: preamble.tex
-    keep-tex: true
+  orange-book-typst: default

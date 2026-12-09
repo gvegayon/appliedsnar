@@ -1,0 +1,13 @@
+---
+description: "Codebook and documentation for the datasets used in the book, including the Social Network Study (SNS) school network data."
+aliases:
+  - part-03-12-data-appendix.html
+---
+
+# Datasets
+
+## SNS data {#sns-data}
+
+```{r echo=FALSE, results='asis'}
+cat(readLines("data-raw/03-sns.md"), sep="\n")
+```

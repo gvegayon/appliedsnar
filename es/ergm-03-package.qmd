@@ -1,0 +1,245 @@
+---
+date: 2024-06-27
+date-modified: 2026-12-08
+---
+
+# El paquete `ergm`
+
+:::{.content-hidden}
+{{< include math.tex >}}
+:::
+
+```{r}
+#| echo: false
+#| label: 01-04-setup
+knitr::opts_chunk$set(collapse = TRUE)
+```
+
+
+De la sección anterior:^[Puedes descargar el archivo 03.rda desde [este enlace](https://github.com/gvegayon/appliedsnar).]
+
+```{r 04-setup, message=FALSE, warning=FALSE}
+library(igraph)
+
+library(dplyr)
+
+library(netplot)
+
+load("03.rda")
+```
+
+
+En esta sección, usaremos el paquete `ergm` (del conjunto de paquetes `statnet` @R-ergm,) y el paquete `intergraph` [@R-intergraph]. Este último proporciona funciones para ir y venir entre objetos `igraph` y `network` de los paquetes `igraph` y `network` respectivamente^[Sí, las clases tienen el mismo nombre que los paquetes.]
+
+```{r 03-ergms-setup, message=FALSE}
+library(ergm)
+library(intergraph)
+```
+
+Como una nota lateral bastante importante, el orden en que se cargan los paquetes de R importa. ¿Por qué es importante mencionarlo ahora? Bueno, resulta que al menos un par de funciones en el paquete `network` tienen el mismo nombre que algunas funciones en el paquete `igraph`. Cuando se carga el paquete `ergm`, dado que depende de `network`, cargará el paquete `network` primero, lo que _enmascarará_ algunas funciones en `igraph`. Esto se vuelve evidente una vez que cargas `ergm` después de cargar `igraph`:
+  
+```
+Los siguientes objetos están enmascarados desde 'package:igraph':
+
+  add.edges, add.vertices, %c%, delete.edges, delete.vertices, get.edge.attribute, get.edges,
+  get.vertex.attribute, is.bipartite, is.directed, list.edge.attributes, list.vertex.attributes, %s%,
+  set.edge.attribute, set.vertex.attribute
+```
+
+¿Cuáles son las implicaciones de esto? Si llamas la función `list.edge.attributes` para un objeto de clase `igraph` R devolverá un error ya que la primera función que coincide con ese nombre viene del paquete `network`! Para evitar esto puedes usar la notación de doble dos puntos:
+
+```r
+igraph::list.edge.attributes(my_igraph_object)
+network::list.edge.attributes(my_network_object)
+```
+
+Usando la función `asNetwork`, podemos coercionar el objeto `igraph` en un objeto network para que podamos usarlo con la función `ergm`:
+
+```{r 03-ergms-intergraph, cache=TRUE}
+# Creando la nueva red
+network_111 <- intergraph::asNetwork(ig_year1_111)
+
+# Ejecutando un ergm simple (solo ajustando cuenta de enlaces)
+ergm(network_111 ~ edges)
+```
+
+Entonces, ¿qué pasó aquí? Obtuvimos una advertencia. Resulta que nuestra red tiene bucles (¡no pensé en eso antes!), que son arcos que conectan un nodo consigo mismo. Echemos un vistazo a eso con la función `which_loop`
+
+```{r 03-ergms-which-loop}
+E(ig_year1_111)[which_loop(ig_year1_111)]
+```
+
+Podemos deshacernos de estos usando el `igraph::-.igraph`. Eliminemos los aislados usando el mismo operador
+
+```{r 03-ergms-intergraph2, cache=TRUE, eval=TRUE}
+# Creando la nueva red
+network_111 <- ig_year1_111
+
+# Eliminando bucles
+network_111 <- network_111 - E(network_111)[which(which_loop(network_111))]
+
+# Eliminando aislados
+network_111 <- network_111 - which(degree(network_111, mode = "all") == 0)
+
+# Convirtiendo la red
+network_111 <- intergraph::asNetwork(network_111)
+```
+
+
+`asNetwork(simplify(ig_year1_111))`
+`ig_year1_111 |> simplify() |> asNetwork()`
+
+Un problema que tenemos con estos datos es el hecho de que algunos vértices tienen valores faltantes en las variables `hispanic`, `female1`, y `eversmk1`. Por ahora, procederemos imputando valores basados en los promedios:
+
+```{r}
+#| label: 04-impute-values
+for (v in c("hispanic", "female1", "eversmk1")) {
+  tmpv <- network_111 %v% v
+  tmpv[is.na(tmpv)] <- mean(tmpv, na.rm = TRUE) > .5
+  network_111 %v% v <- tmpv
+}
+```
+
+Echemos un vistazo a la red
+
+```{r}
+#| label: fig-before-big-fit
+nplot(
+  network_111,
+  vertex.color = ~ hispanic
+  )
+```
+
+Colorando por `hispanic`, podemos ver que los nodos parecen estar agrupados por este atributo. La inspección visual en la ciencia de redes puede ser muy útil, pero, para hacer declaraciones más formales, necesitamos usar modelos estadísticos; aquí es donde los ERGMs brillan.
+
+## Estimando ERGMs
+
+Aunque no existe una solución única para estimar estos modelos, el siguiente flujo de trabajo me ha funcionado en el pasado:
+
+1.  Estimar el modelo más simple, agregando una variable a la vez.
+
+2.  Después de cada estimación, ejecutar la función `mcmc.diagnostics` para ver qué tan bien (o mal) se comportaron las cadenas.
+
+3.  Ejecutar la función `gof` y verificar qué tan bien el modelo coincide con las estadísticas estructurales de la red.
+
+Qué usar:
+
+1.  `control.ergms`: Número máximo de iteraciones, semilla para Pseudo-RNG, cuántos núcleos
+
+2.  `ergm.constraints`: De dónde muestrear la red. Da estabilidad y (en algunos casos) convergencia más rápida ya que al restringir el modelo estás reduciendo el tamaño de la muestra.
+
+Aquí hay un ejemplo de un par de modelos que podríamos comparar
+
+::: {.callout-note}
+Nota que este documento puede no incluir los mensajes usuales que el comando `ergm` genera durante el procedimiento de estimación. Esto es solo para hacerlo más amigable para imprimir.
+:::
+
+```{r}
+#| label: 04-ergms-model0
+#| cache: true
+#| message: false
+ans0 <- ergm(
+  network_111 ~
+    edges +
+    nodematch("hispanic") +
+    nodematch("female1") +
+    nodematch("eversmk1") +
+    mutual,
+  control = control.ergm(
+    seed        = 1,
+    MCMLE.maxit = 10,
+    parallel    = 4,
+    CD.maxit    = 10
+    )
+  )
+```
+
+::: {.callout-note title="Versión anterior del libro"}
+En una versión anterior del libro usamos la restricción `bd` para limitar el número máximo de vínculos salientes a 19. Aunque esta es una restricción razonable (ya que la muestra pudo haber sido restringida por construcción), la versión actual del paquete ERGM devuelve una advertencia y muestra las estadísticas GOF con signos cambiados (AIC y BIC negativos, y Logverosimilitud positiva).
+:::
+
+Entonces, ¿qué estamos haciendo aquí:
+
+1.  El modelo está controlando por: 
+    
+    a.  `edges` Número de enlaces en la red (en oposición a su densidad)
+    
+    b.  `nodematch("algún-nombre-de-variable-aquí")` Incluye un término que controla por homofilia/heterofilia
+    
+    c.  `mutual` Número de conexiones mutuas entre $(i, j), (j, i)$. Esto puede estar relacionado con, por ejemplo, cierre triádico.
+    
+Para más sobre parámetros de control, ver @Morris2008. El siguiente modelo consiste en una version más simple del modelo anterior. Excluye el término `mutual` lleva a un modelo sin términos markovianos, es decir, los estadísticos de la red son funciones de enlaces individuales y no de pares de enlaces o más. El término `mutual` incluye dos enlaces ($i\to j$ y $j\to i$). Modelos sin términos markovianos pueden ser estimados usando regresión logística, evitando la necesidad de simulaciones MCMC:
+
+```{r}
+#| label: 04-ergms-model1
+#| cache: true
+#| message: false
+ans1 <- ergm(
+  network_111 ~
+    edges +
+    nodematch("hispanic") +
+    nodematch("female1") +
+    nodematch("eversmk1")
+    ,
+  control = control.ergm(
+    seed        = 1,
+    MCMLE.maxit = 10,
+    parallel    = 4,
+    CD.maxit    = 10
+    )
+  )
+```
+
+Finalmente, podemos intentar estimar un modelo con términos más complejos, por ejemplo, el *geometrically weighted edge-wise shared partner* (gwesp). Éste término captura el cierre triádico, pero es más fácil de estimar que `triangle`. Más aún, para facilitar el proceso de estimación, podemos incorporar el termino *geometrically weighted dyad-wise shared partner* (gwdsp). Ambos estadísticos incluyen un parámetro de descuento (decay); por el momento, fijaremos ambos parametros en 0.5 (valores entre 0.25 y 1.5 son comunes). Más detalles sobre estos términos en @hunterCurvedExponentialFamily2007.
+
+```{r}
+#| label: 04-ergms-model2
+#| cache: true
+#| message: false
+ans2 <- ergm(
+  network_111 ~
+    edges +
+    nodematch("hispanic") +
+    nodematch("female1") +
+    nodematch("eversmk1") + 
+    mutual +
+    gwesp(decay = 0.5, fixed = TRUE) +
+    gwdsp(decay = 0.5, fixed = TRUE)
+    ,
+  control = control.ergm(
+    seed        = 1,
+    MCMLE.maxit = 10,
+    parallel    = 4,
+    CD.maxit    = 10
+    )
+  )
+```
+
+Ahora, un truco agradable para ver todas las regresiones en la misma tabla, podemos usar el paquete `texreg` [@R-texreg] que soporta salidas de `ergm`!
+
+```{r 04-ergm-tabulation-screen}
+library(texreg)
+screenreg(list(ans0, ans1, ans2))
+```
+
+O, si estás usando rmarkdown, puedes exportar los resultados usando LaTeX o html, intentemos este último para ver cómo se ve aquí:
+
+```{r 04-ergm-tabulation-html, results='asis', eval=knitr::is_html_output(), echo=knitr::is_html_output()}
+library(texreg)
+htmlreg(list(ans0, ans1, ans2))
+```
+
+```{r 04-ergm-tabulation-latex, results='asis', eval=knitr::is_latex_output(), echo=knitr::is_latex_output()}
+library(texreg)
+texreg(list(ans0, ans1, ans2))
+```
+
+En base a los resultados, podemos hacer las siguientes observaciones:
+
+1. De los tres modelos, el último es el mejor en términos de menor AIC y BIC, y mayor Logverosimilitud.
+
+2. Todos los términos nodematch son significativos y positivos, lo que significa que tenemos homofilia por `hispanic`, `female1`, y `eversmk1`.
+
+3. El término `mutual` es significativo, positivo y grande (~4). Esto indica una fuerte tendencia de los individuos a establecer amistad mutua.
+
+4. El término `gwesp` es positivo y significativo. La interpretación de este término no siempre es simple. Generalmente, decimos que un término gwesp positivo significa que hay una tendencia hacia el cierre triádico.

@@ -1,12 +1,11 @@
 name: Build and Push Container Image
 
 # Builds the rendering image from .devcontainer/Containerfile and publishes
-# it to GHCR, replacing the old manual `make push` to Docker Hub. This also
-# keeps TinyTeX from going stale: a rendering image built once and reused
-# for months drifts out of sync with the current CTAN/TeX Live repository,
-# which is what caused the "amssymb.sty not found" failures in build-pdf
-# and build-pdf-es (see PR #14). The monthly schedule rebuilds the image
-# with a fresh TinyTeX install so that drift can't reaccumulate.
+# it to GHCR, replacing the old manual `make push` to Docker Hub. The PDFs
+# are rendered with Typst (the orange-book-typst format bundled with the
+# Quarto version pinned in the Containerfile), so the image needs no TeX
+# installation. The monthly schedule rebuilds the image so the R packages
+# don't drift too far from CRAN.
 
 on:
   push:

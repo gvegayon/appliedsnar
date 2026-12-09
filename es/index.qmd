@@ -7,7 +7,7 @@ description: "Prefacio de Ciencia de Redes Aplicada con R, un libro gratuito y r
 \renewcommand{\Pr}[1]{\text{Pr}\left(#1\right)}
 \renewcommand{\exp}[1]{\text{exp}\left\{#1\right\}}
 
-# Prefacio
+# Prefacio {.unnumbered}
 
 Los métodos estadísticos para sistemas en red están presentes en la mayoría de las disciplinas. A pesar de las diferencias de lenguaje entre áreas, muchos métodos desarrollados para estudiar problemas específicos pueden ser útiles fuera de su contexto original; esta es la premisa de este libro. **Ciencia de Redes Aplicada con R** proporciona ejemplos utilizando el lenguaje de programación R para estudiar sistemas en red. Aunque la mayoría de los casos tratan sobre análisis de redes sociales, los métodos presentados aquí pueden aplicarse a contextos como redes biológicas, redes de transporte y muchos otros.
 
@@ -35,4 +35,4 @@ Los lectores que encuentren errores de traducción o áreas que requieran clarif
 
 ## Divulgación sobre IA
 
-A partir de mediados de 2023, he estado utilizando IA para ayudarme a escribir este libro. Principalmente, uso una combinación de [GitHub co-pilot](https://github.com/features/copilot){target="_blank"}, que ayuda con código y texto, y [Grammarly](https://grammarly.com){target="_blank"}, que ayuda con gramática y estilo. El papel de la IA ha sido ayudarme a escribir más rápido, pero no ha estado involucrada en la conceptualización del libro o el desarrollo de los métodos presentados aquí.
+A partir de mediados de 2023, he estado utilizando IA para ayudarme a escribir este libro. Hoy, uso principalmente una combinación de [Google Gemini](https://gemini.google.com){target="_blank"}, [Claude de Anthropic](https://claude.ai){target="_blank"} y [Codex de OpenAI](https://openai.com/codex/){target="_blank"}, que ayudan con código y texto. Todavía uso ocasionalmente [GitHub Copilot](https://github.com/features/copilot){target="_blank"}, que ayuda con código y texto, y [Grammarly](https://grammarly.com){target="_blank"}, que ayuda con gramática y estilo. El papel de la IA ha sido ayudarme a escribir más rápido, pero no ha estado involucrada en la conceptualización del libro o el desarrollo de los métodos presentados aquí.

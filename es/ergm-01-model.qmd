@@ -1,0 +1,200 @@
+---
+date: 2024-06-27
+date-modified: 2026-12-08
+description: "Modelos Exponenciales de Grafos Aleatorios (ERGMs) en R con el paquete ergm: especificación del modelo, estimación, diagnósticos MCMC, convergencia y bondad de ajuste."
+aliases:
+  - part-01-04-ergms.html
+---
+
+:::{.content-hidden}
+{{< include math.tex >}}
+:::
+
+# Modelos Exponenciales de Grafos Aleatorios
+
+Recomiendo encarecidamente leer la viñeta del paquete de R `ergm`.
+
+```{r}
+#| echo: false
+#| label: 01-04-setup
+knitr::opts_chunk$set(collapse = TRUE)
+```
+
+```r
+vignette("ergm", package="ergm")
+```
+
+> El propósito de los ERGMs, en pocas palabras, es describir de manera parsimoniosa las fuerzas de selección local que dan forma a la estructura global de una red. Para este fin, un conjunto de datos de red, como los que se muestran en la Figura 1, puede ser considerado como la respuesta en un modelo de regresión, donde los predictores son cosas como "propensión de individuos del mismo sexo a formar asociaciones" o "propensión de individuos a formar triángulos de asociaciones". En la Figura 1(b), por ejemplo, es evidente que los nodos individuales parecen agruparse en grupos de las mismas etiquetas numéricas (que resultan ser las calificaciones de los estudiantes, del 7 al 12); por lo tanto, un ERGM puede ayudarnos a cuantificar la fuerza de este efecto intra-grupo.
+>
+> --- [@Hunter2008]
+
+![Fuente: Hunter et al. (2008)](img/hunter2008.png){fig-alt="Dos diagramas de redes de Hunter et al. (2008): (a) la red samplike, con vínculos dirigidos entre nodos dibujados como círculos, diamantes y triángulos de colores, y (b) la red faux.mesa.high, con nodos coloreados y con formas según el grado escolar, del 7 al 12."}
+
+En pocas palabras, usamos ERGMs (que en inglés son "Exponential Random Graph Models") como una interpretación paramétrica de la distribución de $\mathbf{Y}$, que toma la forma canónica:
+
+$$
+\Pr{\mathbf{Y}=\mathbf{y};\mathbf{\theta}}{\mathcal{Y}} = \frac{\exp{\theta^{\text{T}}\mathbf{g}(\mathbf{y})}}{\kappa\left(\theta, \mathcal{Y}\right)},\quad\mathbf{y}\in\mathcal{Y} 
+$$ {#eq-main-ergm}
+
+Donde $\theta\in\Omega\subset\mathbb{R}^q$ es el vector de coeficientes del modelo y $\mathbf{g}(\mathbf{y})$ es un *q*-vector de estadísticas basadas en la matriz de adyacencia $\mathbf{y}$.
+
+El modelo @eq-main-ergm puede expandirse reemplazando $\mathbf{g}(\mathbf{y})$ con $\mathbf{g}(\mathbf{y}, \mathbf{X})$ para permitir información adicional de covariables $\mathbf{X}$ sobre la red. El denominador $\kappa\left(\theta,\mathcal{Y}\right) = \sum_{\mathbf{y}\in\mathcal{Y}}\exp{\theta^{\text{T}}\mathbf{g}(\mathbf{y})}$ es el factor normalizador que asegura que la ecuación @eq-main-ergm sea una distribución de probabilidad legítima. Incluso después de fijar $\mathcal{Y}$ para que sean todas las redes que tienen tamaño $n$, el tamaño de $\mathcal{Y}$ hace que este tipo de modelo estadístico sea difícil de estimar ya que hay $N = 2^{n(n-1)}$ redes posibles! [@Hunter2008]
+
+Desarrollos posteriores incluyen nuevas estructuras de dependencia para considerar efectos de vecindario más generales. Estos modelos relajan las suposiciones de dependencia markoviana de un paso, permitiendo la investigación de configuraciones de mayor alcance, como rutas más largas en la red o ciclos más grandes (Pattison y Robins 2002). Se han desarrollado modelos para estructuras de red bipartitas (Faust y Skvoretz 1999) y tripartitas (Mische y Robins 2000). [@Hunter2008 p. 9]
+
+## Un ejemplo ingenuo
+
+En el caso más simple, los ERGMs equivalen a una regresión logística. Por simple, me refiero a casos sin términos markovianos--motivos que involucran más de un enlace--por ejemplo, el grafo de Bernoulli. En el grafo de Bernoulli, los vínculos son independientes, por lo que la presencia/ausencia de un vínculo entre los nodos $i$ y $j$ no afectará la presencia/ausencia de un vínculo entre los nodos $k$ y $l$.
+
+Ajustemos un ERGM usando el conjunto de datos `sampson` en el paquete `ergm`.
+
+
+```{r}
+#| label: part-01-04-loading-data
+#| echo: true
+#| collapse: true
+#| message: false
+library(ergm)
+library(netplot)
+data("sampson")
+nplot(samplike)
+```
+
+Usar `ergm` para ajustar un grafo de Bernoulli requiere usar el término `edges`, que cuenta cuántos vínculos hay en el grafo:
+
+```{r}
+#| label: first-fit
+#| echo: true
+#| collapse: true
+ergm_fit <- ergm(samplike ~ edges)
+```
+
+Dado que esto es equivalente a una regresión logística, podemos usar la función `glm` para ajustar el mismo modelo. Primero, necesitamos preparar los datos para que podamos pasarlos a `glm`:
+
+```{r}
+y <- sort(as.vector(as.matrix(samplike)))
+y <- y[-c(1:18)] # Eliminamos la diagonal del modelo, que es todo 0.
+y
+```
+
+Ahora podemos ajustar el modelo GLM:
+
+
+```{r}
+glm_fit <- glm(y~1, family=binomial("logit"))
+```
+
+Los coeficientes de ambos ERGM y GLM deberían coincidir:
+
+```{r}
+glm_fit
+ergm_fit
+```
+
+Además, en el caso del grafo de Bernoulli, podemos obtener la estimación usando la función Logit:
+
+```{r}
+pr <- mean(y)
+# Función Logit:
+# Alternativamente podríamos haber usado log(pr) - log(1-pr)
+qlogis(pr)
+```
+
+De nuevo, el mismo resultado. El grafo de Bernoulli no es el único modelo ERGM que puede ajustarse usando una regresión logística. Además, si todos los términos del modelo son términos no-Markov, `ergm` automáticamente usa por defecto una regresión logística.
+
+## Interpretación Matemática
+
+Una de las partes más críticas del modelado estadístico es interpretar los resultados,
+si no la más importante. En el caso de ERGMs, un aspecto clave se basa en estadísticas de
+cambio. Supón que nos gustaría saber qué tan probable es que el vínculo $y_{ij}$ ocurra,
+dada el resto de la red. Podemos calcular tales probabilidades usando lo que
+la literatura a veces describe como el muestreador de Gibbs. 
+
+En particular, las log-odds del vínculo $ij$ ocurriendo condicional en el resto de
+la red pueden escribirse como:
+
+$$
+	\logit{\Pr{y_{ij} = 1|y_{-ij}}} = \transpose{\theta}\Delta\chng{ij},
+$$
+
+\noindent con $\chng{ij}\equiv \snamed{\mathbf{y}}{ij}^+ - \snamed{\mathbf{y}}{ij}^-$ como
+el vector de estadísticas de cambio, en otras palabras, la diferencia entre las
+estadísticas suficientes cuando $y_{ij}=1$ y su valor cuando $y_{ij} = 0$. Para mostrar
+esto, escribimos lo siguiente:
+
+$$
+\begin{aligned}
+	\Pr{y_{ij} = 1|y_{-ij}} & = %
+		\frac{\Pr{y_{ij} = 1, y_{-ij}}}{%
+			\Pr{y_{ij} = 1, y_{-ij}} + \Pr{y_{ij} = 0, y_{-ij}}} \\
+		& = \frac{\exp{\transpose{\theta}\s{\mathbf{y}}^+_{ij}}}{%
+			\exp{\transpose{\theta}\s{\mathbf{y}}^+_{ij}} + \exp{\transpose{\theta}\s{\mathbf{y}}^-_{ij}}}
+\end{aligned}
+$$
+
+Aplicando la función logit a la ecuación anterior, obtenemos:
+
+$$
+\begin{aligned}
+& = \log{\frac{\exp{\transpose{\theta}\s{\mathbf{y}}^+_{ij}}}{%
+		\exp{\transpose{\theta}\s{\mathbf{y}}^+_{ij}} + %
+		\exp{\transpose{\theta}\s{\mathbf{y}}^-_{ij}}}} - %
+	\log{ %
+		\frac{\exp{\transpose{\theta}\s{\mathbf{y}}^-_{ij}}}{%
+			\exp{\transpose{\theta}\s{\mathbf{y}}^+_{ij}} + \exp{\transpose{\theta}\s{\mathbf{y}}^-_{ij}}}%
+	 } \\
+ & = \log{\exp{\transpose{\theta}\s{\mathbf{y}}^+_{ij}}} - \log{\exp{\transpose{\theta}\s{\mathbf{y}}^-_{ij}}} \\
+ & = \transpose{\theta}\left(\s{\mathbf{y}}^+_{ij} - \s{\mathbf{y}}^-_{ij}\right) \\
+ & = \transpose{\theta}\Delta\chng{ij}
+\end{aligned}
+$$
+\noindent Por lo tanto, la probabilidad condicional de que el vínculo $y_{ij}$ ocurra puede escribirse como:
+
+$$
+	\Pr{y_{ij} = 1|y_{-ij}} = \frac{1}{1 + \exp{-\transpose{\theta}\Delta\chng{ij}}}
+$$
+
+\noindent es decir, una probabilidad logística.
+
+## Independencia díadica
+
+El desafío de analizar redes es su naturaleza interdependiente. No obstante, en ausencia de tal interdependencia, los ERGMs son equivalentes a regresión logística. Conceptualmente, si todas las estadísticas incluidas en el modelo no involucran dos o más díadas, entonces el modelo pierde complejidad.
+
+Matemáticamente, para ver esto, es suficiente mostrar que la probabilidad ERGM puede escribirse como el producto de las probabilidades de cada díada. 
+
+
+$$
+\Pr{\mathbf{y} | \theta} = \frac{\exp{\transpose{\theta}\s{\mathbf{y}}}}{\sum_{y}\exp{\transpose{\theta}\s{\mathbf{y}}}} 
+= \frac{\prod_{ij}\exp{\transpose{\theta}\s{\mathbf{y}}_{ij}}}{\sum_{y}\exp{\transpose{\theta}\s{\mathbf{y}}}}
+$$
+
+Donde $\s{}_{ij}$ es una funcion tal que $\s{\mathbf{y}} = \sum_{ij}{\s{\mathbf{y}}_{ij}}$. Ahora, debemos lidear con la constante normalizadora. Para esto, necesitamos usar el hecho de que podemos intercambiar la suma y el producto. En el caso del modelo de díada independiente, la constante normalizadora puede escribirse como:
+
+$$
+\sum_{y\in\mathcal{Y}}\exp{\transpose{\theta}\s{\mathbf{y}}} = %
+  \sum_{y\in\mathcal{Y}}\prod_{ij}\exp{\transpose{\theta}\s{\mathbf{y}}_{ij}} = %
+  \prod_{ij}\sum_{y\in\{0,1\}}\exp{\transpose{\theta}\s{\mathbf{y}_{ij}}}
+$$
+
+Lo anterior solo es posible si las díadas son idependientes. De lo contrario, tal arreglo no es factible. Ahora, podemos re escribir la ecuación como sigue:
+
+$$
+\prod_{ij}\left[\frac{%
+\exp{\transpose{\theta}\s{\mathbf{y}}_{ij}}%
+}{%
+\sum_{y'\in\{0,1\}}\exp{\transpose{\theta}\s{\mathbf{y}}_{ij}}%
+}\right] = %
+\prod_{ij}\left[\frac{1}{%
+1 + \exp{-\transpose{\theta}\Delta\chng{ij}}}%
+\right]
+$$
+
+Donde la última igualdad está dada al dividir cada elemento de la multiplicación por su numerador correspondiente. Dado que al menos uno de los dos términos de la suma $\sum_{y'\in\{0,1\}}$ es igual al observado en la red, uno de ellos equivale a uno y el otro a una función del estadístico de cámbio.
+
+Relacionado con esto, los ERGMs bloque-diagonales pueden estimarse como modelos independientes, uno por bloque. Para ver más sobre esto, lee [@Snijders2010margin]. De manera similar, dado que la independencia depende--juego de palabras intencionado--de particionar la función objetivo, como señala Snijders, las funciones no lineales hacen que el modelo sea dependiente, ej., $\s{\mathbf{y}} = \sqrt{\sum_{ij}y_{ij}}$, la raíz cuadrada del conteo de enlaces ya no es un grafo de Bernoulli.
+
+\renewcommand{\Pr}[1]{\mathbb{P}{#1}}
+
+```{r, echo = FALSE}
+knitr::opts_chunk$set(collapse = FALSE)
+```

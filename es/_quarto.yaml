@@ -6,13 +6,13 @@ execute:
   cache: false
 
 book:
-  version: 2026.02.18
+  version: 2026.12.07
   google-analytics: G-30X6YBX6FJ
   title: Ciencia de Redes Aplicada con R
   author: George G. Vega Yon, Ph.D.
   language: es
   original-date: 2018-01-19
-  date: 2026-02-18
+  date: 2026-12-07
   cover-image: img/front-page-dalle.png
   cover-image-alt: 'Una imagen de IA generada con Bing: Dibuja una imagen de una red social. Incluye a una persona examinando la red y sosteniendo una laptop en una mano. La laptop debería tener el logo del lenguaje de programación R.'
   description: 'Un libro gratuito y de código abierto sobre ciencia de redes aplicada con R: procesamiento de datos de redes, visualización, simulación, ERGMs, STERGMs, netdiffuseR e inferencia estadística para redes sociales y biológicas.'
@@ -37,36 +37,41 @@ book:
 
   chapters: 
     - index.qmd
-    - part-01-01-intro.qmd
-    - part-01-02-the-basics.qmd
+    - intro.qmd
+    - r-basics.qmd
     - part: "**Aplicaciones**"
       chapters:
-        - part-01-03-week-1-sns-study.qmd
-        - part-01-06-network-simulation-and-viz.qmd
-        - part-01-07-egonets.qmd
-        - part-01-09-netdiffuser.qmd
-    - part: "**Inferencia estadística**"
-      chapters: 
-        - part-01-03-behavior.qmd
-        - part-01-04-ergms.qmd
-        - part-01-05-ergms-constrains.qmd
-        - part-01-05-stergm.qmd
-        - part-01-08-netboot.qmd
-        - part-01-10-siena.qmd
-        - part-01-11-power.qmd
+        - app-school-networks.qmd
+        - app-simulation-viz.qmd
+        - app-egonets.qmd
+        - app-netdiffuser.qmd
     - part: "**Fundamentos**"
       chapters:
-        - part-02-10-statistical-foundations.qmd
-        - part-02-11-power.qmd
+        - found-bayes.qmd
+        - found-markov-chains.qmd
+        - found-power.qmd
+    - part: "**Inferencia estadística**"
+      chapters:
+        - inf-behavior.qmd
+        - inf-coevolution.qmd
+        - inf-netboot.qmd
+        - inf-network-power.qmd
+    - part: "**Modelos Exponenciales de Grafos Aleatorios**"
+      chapters:
+        - ergm-01-model.qmd
+        - ergm-02-estimation.qmd
+        - ergm-03-package.qmd
+        - ergm-04-gof.qmd
+        - ergm-05-constraints.qmd
   appendices:
-    - part-03-12-data-appendix.qmd
+    - appendix-data.qmd
     - references.qmd
     - news.qmd
   downloads:
   - pdf
 
 
-bibliography: ../book.bib
+bibliography: book.bib
 
 biblio-style: apalike
 
@@ -74,15 +79,6 @@ format:
   html:
     html-math-method: katex
     toc: true
-    number-sections: false
+    number-sections: true
     theme: cerulean
-  pdf:
-    geometry: 
-      - top=1in
-      - bottom=1in
-      - left=1in
-      - right=1in
-    fontsize: 12pt
-    fontenc: T1
-    include-in-header: ../preamble.tex
-    keep-tex: true
+  orange-book-typst: default

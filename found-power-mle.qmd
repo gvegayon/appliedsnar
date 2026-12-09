@@ -1,0 +1,190 @@
+---
+date-modified: 2026-12-08
+---
+
+# Power and sample size for maximum likelihood estimators
+
+```{r}
+#| include: false
+# Parameters from Example 3
+beta1   <- 2
+sigma   <- 10
+sigma_x <- 1
+alpha   <- 0.05
+power   <- 0.8
+nsims   <- 5000
+
+n_analytic <- (qnorm(1 - alpha / 2) + qnorm(power))^2 * sigma^2 /
+  (beta1^2 * sigma_x^2)
+```
+
+
+Examples 1 and 3 share the same structure: an estimator that is (approximately) normally distributed, a Wald-type test statistic, and a rejection region defined by the standard normal quantiles. We can generalize this to any parameter estimated by maximum likelihood. Let $\theta$ be a scalar parameter and consider the hypotheses
+
+$$
+H_0: \theta = 0 \quad\text{vs}\quad H_1: \theta = \theta_0
+$$
+
+where $\theta_0$ is the true value of the parameter under the alternative. As in the previous examples, we must pick a specific value for $\theta_0$, ideally one informed by previous studies.
+
+## The test statistic
+
+From maximum likelihood theory, with $n$ independent observations, the maximum likelihood estimator (MLE) $\hat\theta$ is approximately normal, centered at the true parameter value, and with variance
+
+$$
+\hat\sigma^2 = n^{-1} I(\theta_0)^{-1},\quad I(\theta) = -\mathbb{E}\left[\frac{\partial^2}{\partial\theta^2}\log f(y_i;\theta)\right]
+$$
+
+where $I(\theta)$ is the Fisher information of a single observation. Because $\hat\theta$ is centered at $\theta_0$ under $H_1$, the information is evaluated at $\theta_0$. The test statistic for the null hypothesis is $t_n = \hat\theta/\hat\sigma$, which, under $H_1$, is centered at $\theta_0/\hat\sigma$, **not** at zero: $(\hat\theta - \theta_0)/\hat\sigma \sim \text{N}(0, 1)$.
+
+## The power function
+
+For a two-sided test with type I error $\alpha$, we reject the null if $t_n$ falls in the rejection region $R = \left\{t_n < Z_{\alpha/2}\right\} \cup \left\{t_n > Z_{1-\alpha/2}\right\}$. The type II error is the probability of not rejecting the null when the alternative is true:
+
+$$
+\begin{aligned}
+\beta(\theta_0) & = \Pr{\left(t_n \notin R \;\middle|\; H_1 \text{ is true}\right)} \\
+& = \Pr{\left(t_n \in \left[Z_{\alpha/2}, Z_{1-\alpha/2}\right] \;\middle|\; H_1 \text{ is true}\right)} \\
+& = 1 - \Pr{\left(t_n \notin \left[Z_{\alpha/2}, Z_{1-\alpha/2}\right] \;\middle|\; H_1 \text{ is true}\right)} \\
+& = 1 - \left[\Pr{\left(t_n < Z_{\alpha/2} \;\middle|\; H_1\right)} + \Pr{\left(t_n > Z_{1-\alpha/2} \;\middle|\; H_1\right)}\right] \\
+& = 1 - \left[\Pr{\left(\frac{\hat\theta - \theta_0}{\hat\sigma} < Z_{\alpha/2} - \frac{\theta_0}{\hat\sigma} \;\middle|\; H_1\right)} + \Pr{\left(\frac{\hat\theta - \theta_0}{\hat\sigma} > Z_{1-\alpha/2} - \frac{\theta_0}{\hat\sigma} \;\middle|\; H_1\right)}\right] \\
+& = 1 - \left[\Phi\left(Z_{\alpha/2} - \frac{\theta_0}{\hat\sigma}\right) + 1 - \Phi\left(Z_{1-\alpha/2} - \frac{\theta_0}{\hat\sigma}\right)\right] \\
+& = 1 - \left[\Phi\left(Z_{\alpha/2} - \frac{\theta_0}{\hat\sigma}\right) + \Phi\left(\frac{\theta_0}{\hat\sigma} - Z_{1-\alpha/2}\right)\right]
+\end{aligned}
+$$
+
+where the last step follows from the symmetry of the normal distribution, $1 - \Phi(a) = \Phi(-a)$. Then, the power is
+
+$$
+1 - \beta(\theta_0) = \Phi\left(Z_{\alpha/2} - \frac{\theta_0}{\hat\sigma}\right) + \Phi\left(\frac{\theta_0}{\hat\sigma} - Z_{1-\alpha/2}\right)
+$$
+
+As a sanity check, with $\theta_0 = 0$ the power equals $\alpha/2 + \alpha/2 = \alpha$. The first term is the probability of rejecting because $t_n$ is "too negative"; for sizable $\theta_0/\hat\sigma$, it goes to zero, so
+
+$$
+1 - \beta \approx \Phi\left(\frac{\theta_0}{\hat\sigma} - Z_{1-\alpha/2}\right)
+$$
+
+(If $\theta_0 < 0$, the second term is the one that vanishes, and the same derivation applies with $|\theta_0|$ in place of $\theta_0$.)
+
+## The required sample size
+
+Taking the inverse of the cdf on both sides and using $1/\hat\sigma^2 = n I(\theta_0)$:
+
+$$
+\begin{aligned}
+Z_{1-\beta} & \approx \frac{\theta_0}{\hat\sigma} - Z_{1-\alpha/2} \\
+Z_{1-\alpha/2} + Z_{1-\beta} & \approx \frac{\theta_0}{\hat\sigma} \\
+\frac{\left(Z_{1-\alpha/2} + Z_{1-\beta}\right)^2}{\theta_0^2} & = n I(\theta_0)
+\end{aligned}
+$$
+
+Observe that the quantile for the type II error is $Z_{1-\beta}$, not $Z_{1-\beta/2}$, since only one tail matters under the alternative. Solving for $n$, we obtain the required sample size, which we round up to the next integer:
+
+$$
+\boxed{n^* = \frac{\left(Z_{1-\alpha/2} + Z_{1-\beta}\right)^2}{I(\theta_0)\, \theta_0^2}}
+$$
+
+The formula is intuitive: the larger the effect size $\theta_0$ or the information each observation carries about the parameter, the fewer observations we need. When the model has more than one parameter, as in most regression models, and we are testing the $k$-th one, $I(\theta_0)^{-1}$ is replaced by the $k$-th diagonal element of the inverse of the information matrix, $\left[I(\theta_0)^{-1}\right]_{kk}$. This accounts for the information lost by having to estimate the other parameters.
+
+Let's write the power and sample size functions in R:
+
+```{r 11-mle-power-fun}
+# Required sample size for H0: theta = 0 vs H1: theta = theta0
+# info: Fisher information of a single observation (or 1/[I^{-1}]_kk)
+n_mle <- function(
+    theta0,
+    info,
+    alpha = 0.05,
+    power = 0.8
+) {
+  (qnorm(1 - alpha / 2) + qnorm(power))^2 / (theta0^2 * info)
+}
+
+# Power for a given sample size (both tails)
+power_mle <- function(
+    n,
+    theta0,
+    info,
+    alpha = 0.05
+) {
+  sigma_hat <- 1 / sqrt(n * info)
+  pnorm(qnorm(alpha / 2) - theta0 / sigma_hat) +
+    1 - pnorm(qnorm(1 - alpha / 2) - theta0 / sigma_hat)
+}
+```
+
+## Example 3 revisited
+
+The linear regression model from Example 3 is a special case. With normal errors, OLS is the MLE, and the Fisher information of a single observation for $\beta_1$ is $\sigma_x^2/\sigma^2$ (the inverse of the per-observation variance of $\hat\beta_1$ that we used before). Plugging it into the general formula gives exactly the same sample size:
+
+```{r 11-mle-lm}
+n_mle(theta0 = beta1, info = sigma_x^2 / sigma^2)
+n_analytic
+```
+
+## Example 4: Power for a logistic regression coefficient
+
+At the end of Example 3, we mentioned that deriving the power for a logistic regression is harder than for a linear regression. With the general formula, the only thing we need is the Fisher information. Consider the model
+
+$$
+\text{logit}\left(\Pr{(y_i = 1)}\right) = \beta_0 + \beta_1 x_i,\quad x_i \sim \text{N}(0, 1)
+$$
+
+with $(\beta_0, \beta_1) = (-1, 0.3)$, and suppose we want to test $H_0: \beta_1 = 0$. The information matrix of a single observation for the logistic regression is
+
+$$
+I(\beta) = \mathbb{E}\left[p_i(1 - p_i)\, \mathbf{x}_i\mathbf{x}_i^{\text{T}}\right],\quad p_i = \text{logit}^{-1}(\beta_0 + \beta_1 x_i),\quad \mathbf{x}_i = (1, x_i)^{\text{T}}
+$$
+
+This expectation has no closed form, but we can approximate it by drawing many values of $x$ (Monte Carlo integration). Since the model has two parameters, we use the second diagonal element of the inverse of the information matrix:
+
+```{r 11-mle-logit}
+b0 <- -1
+b1 <- 0.3
+
+# Approximating the information matrix by Monte Carlo integration
+set.seed(1)
+x_mc <- rnorm(1e6)
+p_mc <- plogis(b0 + b1 * x_mc)
+X_mc <- cbind(1, x_mc)
+info_mat <- crossprod(X_mc * sqrt(p_mc * (1 - p_mc))) / length(x_mc)
+
+# Information for beta1, accounting for the estimation of beta0
+info_b1 <- 1 / solve(info_mat)[2, 2]
+
+n_logit <- n_mle(theta0 = b1, info = info_b1)
+n_logit
+```
+
+So we need about `r ceiling(n_logit)` observations to detect the effect with 80% power. Let's verify it by simulation, following the same steps as before, but with `glm()` instead of `lm()`:
+
+```{r 11-mle-logit-sims, cache=TRUE}
+sim_logit <- function(n) {
+
+  # Generating the data under H1
+  x <- rnorm(n)
+  y <- rbinom(n, size = 1, prob = plogis(b0 + b1 * x))
+
+  # Fitting the model and testing H0: beta1 = 0
+  fit  <- glm(y ~ x, family = binomial())
+  pval <- summary(fit)$coefficients["x", "Pr(>|z|)"]
+
+  pval < alpha
+
+}
+
+set.seed(5512)
+power_sim_logit <- mean(replicate(nsims, sim_logit(ceiling(n_logit))))
+
+c(
+  analytic   = power_mle(ceiling(n_logit), theta0 = b1, info = info_b1),
+  simulation = power_sim_logit
+)
+```
+
+The simulated power is close to the 80% target; the remaining difference reflects Monte Carlo error and the fact that the normal approximation of the MLE is, after all, an approximation.
+
+::: {.callout-note}
+The same reasoning applies to network models. For example, as shown in the ERGMs chapter (@sec-mcmle-gradient-hessian), the information matrix of an ERGM is the variance-covariance matrix of the sufficient statistics under the model. If we were planning a study with $n$ independent networks of the same size (for instance, one ego network per participant) and a pooled ERGM, we could approximate $I(\theta_0)$ by simulating networks under $\theta_0$, computing the variance-covariance matrix of their sufficient statistics, and plugging it into the formula above.
+:::

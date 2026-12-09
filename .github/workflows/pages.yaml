@@ -68,20 +68,12 @@ jobs:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
 
-    env:
-      # GitHub Actions overrides HOME to /github/home for jobs that run in a
-      # custom container. TinyTeX is installed under /root/.TinyTeX at image
-      # build time (HOME=/root during docker build), so without this Quarto's
-      # TinyTeX detection looks in the wrong place and reports
-      # "No TeX installation was detected" even though it's present.
-      HOME: /root
-
     steps:
     - uses: actions/checkout@v4
 
-    - name: Render English PDF
+    - name: Render English PDF (Typst)
       run: |
-        quarto render --to pdf
+        quarto render --to orange-book-typst
 
     - name: Combine docs
       run: |
@@ -95,17 +87,6 @@ jobs:
         path: _docs
         name: gh-page-pdf
 
-    - name: Upload LaTeX file
-      if: always()
-      uses: actions/upload-artifact@v4
-      with:
-        path: |
-          _docs/*.tex
-          *.tex
-          *.log
-          _docs/*log
-        name: gh-page-latex-logs
-
   build-pdf-es:
     runs-on: ubuntu-22.04
 
@@ -115,17 +96,12 @@ jobs:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
 
-    env:
-      # See build-pdf: GitHub Actions overrides HOME for container jobs,
-      # which otherwise breaks Quarto's TinyTeX detection.
-      HOME: /root
-
     steps:
     - uses: actions/checkout@v4
 
-    - name: Render Spanish PDF
+    - name: Render Spanish PDF (Typst)
       run: |
-        cd es && quarto render --to pdf
+        cd es && quarto render --to orange-book-typst
 
     - name: Combine docs
       run: |
@@ -138,17 +114,6 @@ jobs:
       with:
         path: es/_docs
         name: gh-page-pdf-es
-
-    - name: Upload LaTeX file
-      if: always()
-      uses: actions/upload-artifact@v4
-      with:
-        path: |
-          es/_docs/*.tex
-          es/*.tex
-          es/*.log
-          es/_docs/*log
-        name: gh-page-latex-logs-es
 
   combine:
     runs-on: ubuntu-22.04
