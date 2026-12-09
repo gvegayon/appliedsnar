@@ -63,7 +63,7 @@ $$
 g_k(\mathbf{y}_{obs}) - \frac{\sum_{i=1}^m g_k(\mathbf{Y}_i) w_i}{\sum_{i=1}^m w_i}
 $$
 
-This expression still depends on $\theta$ through the weights. (Had we used the exact likelihood, we would get the same expression with the sum over the $m$ simulated networks replaced by a sum over all of $\mathcal{Y}$, i.e., $g_k(\mathbf{y}_{obs}) - \text{E}_{\theta}\left(g_k(\mathbf{Y})\right)$.) Evaluating it at $\theta = \theta_0$, every weight equals $\exp{0} = 1$, and the gradient simplifies to the observed sufficient statistic minus the mean of the simulated sufficient statistics:
+This expression still depends on $\theta$ through the weights. Evaluating it at $\theta = \theta_0$, every weight equals $\exp{0} = 1$, and the gradient simplifies to the observed sufficient statistic minus the mean of the simulated sufficient statistics:
 
 $$
 \left.\frac{\partial}{\partial\theta_k}\left[l(\theta) - l(\theta_0)\right]\right|_{\theta = \theta_0} \approx
@@ -103,6 +103,30 @@ $$
 $$
 
 where both the variance-covariance matrix and the mean $\bar{\mathbf{g}}$ are computed from the networks simulated under $\theta_0 = \theta^{(t)}$.
+
+**The exact gradient and Hessian.** Instead of the MC-MLE objective, we can differentiate the exact log-likelihood, $l(\theta) = \theta^{\text{T}}\mathbf{g}(\mathbf{y}_{obs}) - \text{log}\,\kappa(\theta,\mathcal{Y})$, where $\kappa(\theta,\mathcal{Y}) = \sum_{\mathbf{y}'\in\mathcal{Y}}\exp{\theta^{\text{T}}\mathbf{g}(\mathbf{y}')}$:
+
+$$
+\begin{aligned}
+\frac{\partial l(\theta)}{\partial\theta_k} & = g_k(\mathbf{y}_{obs}) - \frac{1}{\kappa(\theta,\mathcal{Y})}\sum_{\mathbf{y}'\in\mathcal{Y}} g_k(\mathbf{y}')\exp{\theta^{\text{T}}\mathbf{g}(\mathbf{y}')} \\
+& = g_k(\mathbf{y}_{obs}) - \sum_{\mathbf{y}'\in\mathcal{Y}} g_k(\mathbf{y}')\frac{\exp{\theta^{\text{T}}\mathbf{g}(\mathbf{y}')}}{\kappa(\theta,\mathcal{Y})} \\
+& = g_k(\mathbf{y}_{obs}) - \text{E}_{\theta}\left(g_k(\mathbf{Y})\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\frac{\partial^2 l(\theta)}{\partial\theta_k\partial\theta_j} & = -\sum_{\mathbf{y}'\in\mathcal{Y}} g_k(\mathbf{y}')\frac{\partial}{\partial\theta_j}\frac{\exp{\theta^{\text{T}}\mathbf{g}(\mathbf{y}')}}{\kappa(\theta,\mathcal{Y})} \\
+& = -\sum_{\mathbf{y}'\in\mathcal{Y}} g_k(\mathbf{y}')g_j(\mathbf{y}')\frac{\exp{\theta^{\text{T}}\mathbf{g}(\mathbf{y}')}}{\kappa(\theta,\mathcal{Y})} \\
+& \quad + \sum_{\mathbf{y}'\in\mathcal{Y}} \left(g_k(\mathbf{y}')\frac{\exp{\theta^{\text{T}}\mathbf{g}(\mathbf{y}')}}{\kappa(\theta,\mathcal{Y})} \times \sum_{\mathbf{y}''\in\mathcal{Y}} g_j(\mathbf{y}'')\frac{\exp{\theta^{\text{T}}\mathbf{g}(\mathbf{y}'')}}{\kappa(\theta,\mathcal{Y})}\right) \\
+& = -\left[\text{E}_{\theta}\left(g_k(\mathbf{Y})g_j(\mathbf{Y})\right) - \text{E}_{\theta}\left(g_k(\mathbf{Y})\right)\text{E}_{\theta}\left(g_j(\mathbf{Y})\right)\right]
+\end{aligned}
+$$
+
+::: {.callout-important}
+## Both approaches give the same gradient and Hessian
+The exact gradient is the observed statistic minus its expected value, $g_k(\mathbf{y}_{obs}) - \text{E}_{\theta}\left(g_k(\mathbf{Y})\right)$, and the exact Hessian is minus the covariance of the sufficient statistics, $-\text{Cov}_{\theta}\left(g_k(\mathbf{Y}), g_j(\mathbf{Y})\right)$. These are the same quantities we obtained with MC-MLE at $\theta = \theta_0$: there, the expectations over $\mathcal{Y}$ are replaced by averages over the $m$ networks simulated from $\theta_0$.
+:::
 
 For more details, see [@Hunter2008]. A sketch of the algorithm follows:
 

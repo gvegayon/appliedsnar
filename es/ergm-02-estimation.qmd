@@ -63,7 +63,7 @@ $$
 g_k(\mathbf{y}_{obs}) - \frac{\sum_{i=1}^m g_k(\mathbf{Y}_i) w_i}{\sum_{i=1}^m w_i}
 $$
 
-Esta expresión aún depende de $\theta$ a través de los pesos. (Si hubiéramos usado la verosimilitud exacta, obtendríamos la misma expresión con la suma sobre las $m$ redes simuladas reemplazada por una suma sobre todo $\mathcal{Y}$, es decir, $g_k(\mathbf{y}_{obs}) - \text{E}_{\theta}\left(g_k(\mathbf{Y})\right)$.) Al evaluarla en $\theta = \theta_0$, todos los pesos son iguales a $\exp{0} = 1$, y el gradiente se simplifica al estadístico suficiente observado menos el promedio de los estadísticos suficientes simulados:
+Esta expresión aún depende de $\theta$ a través de los pesos. Al evaluarla en $\theta = \theta_0$, todos los pesos son iguales a $\exp{0} = 1$, y el gradiente se simplifica al estadístico suficiente observado menos el promedio de los estadísticos suficientes simulados:
 
 $$
 \left.\frac{\partial}{\partial\theta_k}\left[l(\theta) - l(\theta_0)\right]\right|_{\theta = \theta_0} \approx
@@ -103,6 +103,30 @@ $$
 $$
 
 donde tanto la matriz de varianzas y covarianzas como el promedio $\bar{\mathbf{g}}$ se calculan a partir de las redes simuladas bajo $\theta_0 = \theta^{(t)}$.
+
+**El gradiente y la Hessiana exactos.** En lugar de la función objetivo del MC-MLE, podemos derivar la log-verosimilitud exacta, $l(\theta) = \theta^{\text{T}}\mathbf{g}(\mathbf{y}_{obs}) - \text{log}\,\kappa(\theta,\mathcal{Y})$, donde $\kappa(\theta,\mathcal{Y}) = \sum_{\mathbf{y}'\in\mathcal{Y}}\exp{\theta^{\text{T}}\mathbf{g}(\mathbf{y}')}$:
+
+$$
+\begin{aligned}
+\frac{\partial l(\theta)}{\partial\theta_k} & = g_k(\mathbf{y}_{obs}) - \frac{1}{\kappa(\theta,\mathcal{Y})}\sum_{\mathbf{y}'\in\mathcal{Y}} g_k(\mathbf{y}')\exp{\theta^{\text{T}}\mathbf{g}(\mathbf{y}')} \\
+& = g_k(\mathbf{y}_{obs}) - \sum_{\mathbf{y}'\in\mathcal{Y}} g_k(\mathbf{y}')\frac{\exp{\theta^{\text{T}}\mathbf{g}(\mathbf{y}')}}{\kappa(\theta,\mathcal{Y})} \\
+& = g_k(\mathbf{y}_{obs}) - \text{E}_{\theta}\left(g_k(\mathbf{Y})\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\frac{\partial^2 l(\theta)}{\partial\theta_k\partial\theta_j} & = -\sum_{\mathbf{y}'\in\mathcal{Y}} g_k(\mathbf{y}')\frac{\partial}{\partial\theta_j}\frac{\exp{\theta^{\text{T}}\mathbf{g}(\mathbf{y}')}}{\kappa(\theta,\mathcal{Y})} \\
+& = -\sum_{\mathbf{y}'\in\mathcal{Y}} g_k(\mathbf{y}')g_j(\mathbf{y}')\frac{\exp{\theta^{\text{T}}\mathbf{g}(\mathbf{y}')}}{\kappa(\theta,\mathcal{Y})} \\
+& \quad + \sum_{\mathbf{y}'\in\mathcal{Y}} \left(g_k(\mathbf{y}')\frac{\exp{\theta^{\text{T}}\mathbf{g}(\mathbf{y}')}}{\kappa(\theta,\mathcal{Y})} \times \sum_{\mathbf{y}''\in\mathcal{Y}} g_j(\mathbf{y}'')\frac{\exp{\theta^{\text{T}}\mathbf{g}(\mathbf{y}'')}}{\kappa(\theta,\mathcal{Y})}\right) \\
+& = -\left[\text{E}_{\theta}\left(g_k(\mathbf{Y})g_j(\mathbf{Y})\right) - \text{E}_{\theta}\left(g_k(\mathbf{Y})\right)\text{E}_{\theta}\left(g_j(\mathbf{Y})\right)\right]
+\end{aligned}
+$$
+
+::: {.callout-important}
+## Ambos enfoques dan el mismo gradiente y la misma Hessiana
+El gradiente exacto es el estadístico observado menos su valor esperado, $g_k(\mathbf{y}_{obs}) - \text{E}_{\theta}\left(g_k(\mathbf{Y})\right)$, y la Hessiana exacta es menos la covarianza de los estadísticos suficientes, $-\text{Cov}_{\theta}\left(g_k(\mathbf{Y}), g_j(\mathbf{Y})\right)$. Son las mismas cantidades que obtuvimos con el MC-MLE en $\theta = \theta_0$: allí, las esperanzas sobre $\mathcal{Y}$ se reemplazan por promedios sobre las $m$ redes simuladas a partir de $\theta_0$.
+:::
 
 Para más detalles, ver [@Hunter2008]. Un bosquejo del algoritmo sigue:
 
