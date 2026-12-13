@@ -20,7 +20,7 @@ sobre tipos de error y poder estadístico.
 Una de las tablas más importantes que veremos es la tabla de contingencia de aceptar/rechazar la hipótesis nula condicional en el estado verdadero:
 
 ```{r 11-contingency, echo=FALSE}
-tab <- c("Verdadero positivo", "Falso negativo", "Falso positivo", "Verdadero negativo")
+tab <- c("Verdadero negativo", "Falso positivo", "Falso negativo", "Verdadero positivo")
 tab <- matrix(tab, ncol = 2, byrow = TRUE, dimnames = list(c("H0 es verdadera", "H1 es verdadera"), c("Aceptar H0", "Rechazar H0")))
 knitr::kable(tab)
 ```
@@ -194,3 +194,180 @@ predict(power_model, newdata = data.frame(power = .8), type = "response") |>
 Según nuestro estudio de simulación, el más cercano a nuestro 80% de poder es usar un tamaño de muestra igual a 193, que está muy cerca de la solución analítica de 194. 
 
 Como comentario final para este ejemplo, recuerda que mientras más simulaciones mejor.
+
+## Ejemplo 3: Poder para un coeficiente de regresión lineal
+
+Pasemos ahora a un modelo que usamos todo el tiempo: la regresión lineal. Imaginemos que estamos planeando un estudio en el que queremos saber si una exposición continua $x$ (por ejemplo, la centralidad de grado de un individuo) afecta un resultado $y$. Suponemos el siguiente proceso generador de datos:
+
+$$
+y_i = \beta_0 + \beta_1 x_i + \varepsilon_i,\quad \varepsilon_i \sim \text{N}(0, \sigma^2),\quad x_i \sim \text{N}(0, \sigma_x^2)
+$$
+
+Nuestras hipótesis son
+
+$$
+H_0: \beta_1 = 0 \quad\text{vs}\quad H_1: \beta_1 = \beta_1^* = 2
+$$
+
+Como antes, no podemos calcular el poder para todo valor de $\beta_1 \neq 0$; escogemos uno, en este caso $\beta_1^* = 2$. También necesitamos hacer una conjetura informada sobre los demás parámetros, que fijaremos en $\sigma = 10$ (la desviación estándar residual) y $\sigma_x = 1$. El objetivo es encontrar el tamaño de muestra $n$ necesario para alcanzar un poder de 80% con $\alpha = 0.05$.
+
+### Solución analítica
+
+De la teoría de mínimos cuadrados ordinarios (MCO), el estimador $\hat\beta_1$ es insesgado y, condicional en $x$, su varianza es
+
+$$
+\mathbf{Var}(\hat \beta_1) = \frac{\sigma^2}{\sum_i (x_i - \bar x)^2} \approx \frac{\sigma^2}{n\sigma_x^2}
+$$
+
+donde la aproximación sigue de $\sum_i (x_i - \bar x)^2 \approx n\sigma_x^2$. La estadística de prueba para la hipótesis nula es la conocida estadística de Wald (o t), que, para $n$ grande, es aproximadamente normal:
+
+$$
+T = \frac{\hat\beta_1 - 0}{\sqrt{\mathbf{Var}(\hat\beta_1)}} = \frac{\sqrt{n}\sigma_x\hat\beta_1}{\sigma}
+$$
+
+Rechazamos la nula si $|T| > Z_{1-\alpha/2}$. Bajo la alternativa, $\hat\beta_1$ está centrado en $\beta_1^*$, por lo que $T$ ya no está centrada en cero sino en
+
+$$
+\delta = \mathbb{E}(T|\beta_1 = \beta_1^*) = \frac{\sqrt{n}\sigma_x\beta_1^*}{\sigma}
+$$
+
+Es decir, $T - \delta \sim \text{N}(0, 1)$ bajo $H_1$. Con esto en mano, podemos escribir la función de poder:
+
+$$
+\begin{aligned}
+1 - \beta & = \Pr{\left(|T| > Z_{1-\alpha/2}\;\middle|\;\beta_1 = \beta_1^*\right)} \\
+& = \Pr{\left(T > Z_{1-\alpha/2}\;\middle|\;\beta_1 = \beta_1^*\right)} + \Pr{\left(T < -Z_{1-\alpha/2}\;\middle|\;\beta_1 = \beta_1^*\right)} \\
+& = \Pr{\left(T - \delta > Z_{1-\alpha/2} - \delta\;\middle|\;\beta_1 = \beta_1^*\right)} + \Pr{\left(T - \delta < -Z_{1-\alpha/2} - \delta\;\middle|\;\beta_1 = \beta_1^*\right)} \\
+& = 1 - \Phi\left(Z_{1-\alpha/2} - \delta\right) + \Phi\left(-Z_{1-\alpha/2} - \delta\right) \\
+& \approx \Phi\left(\delta - Z_{1-\alpha/2}\right)
+\end{aligned}
+$$
+
+La última aproximación se debe a que el segundo término, la probabilidad de rechazar en la dirección "equivocada", es despreciable cuando $\beta_1^* > 0$ (para nuestros parámetros, es menor que $10^{-7}$). Tomando la inversa de la cdf y despejando $n$:
+
+$$
+\begin{aligned}
+Z_{1-\beta} & = \frac{\sqrt{n}\sigma_x\beta_1^*}{\sigma} - Z_{1-\alpha/2} \\
+n & = \frac{\left(Z_{1-\alpha/2} + Z_{1-\beta}\right)^2\sigma^2}{(\beta_1^*)^2\sigma_x^2}
+\end{aligned}
+$$
+
+Observa que el tamaño de muestra depende del tamaño del efecto solo a través de la razón $\beta_1^*\sigma_x/\sigma$, una razón señal-ruido. Duplicar la desviación estándar residual, por ejemplo, requiere cuatro veces el tamaño de muestra. Calculemos esto en R:
+
+```{r 11-lm-power-analytic}
+# Parámetros del modelo
+beta1   <- 2    # Efecto bajo la alternativa
+sigma   <- 10   # Desviación estándar residual
+sigma_x <- 1    # Desviación estándar de x
+alpha   <- 0.05
+power   <- 0.8
+
+z_one_minus_alpha_half <- qnorm(1 - alpha / 2)
+z_one_minus_beta       <- qnorm(power)
+
+n_analytic <- (z_one_minus_alpha_half + z_one_minus_beta)^2 * sigma^2 /
+  (beta1^2 * sigma_x^2)
+
+n_analytic
+```
+
+Por lo tanto, para los parámetros $(1-\beta, \alpha, \beta_1^*, \sigma, \sigma_x) = (0.8, 0.05, 2, 10, 1)$, el tamaño de muestra requerido es `r round(n_analytic, 4)` $\sim$ `r ceiling(n_analytic)`. También escribiremos la función de poder para poder compararla más adelante con las simulaciones:
+
+```{r 11-lm-power-fun}
+power_analytic <- function(n) {
+  delta <- sqrt(n) * sigma_x * beta1 / sigma
+  1 - pnorm(z_one_minus_alpha_half - delta) +
+    pnorm(-z_one_minus_alpha_half - delta)
+}
+
+power_analytic(ceiling(n_analytic))
+```
+
+::: {.callout-note}
+La aproximación normal ignora el hecho de que $\sigma$ se estima a partir de los datos. En estricto rigor, bajo $H_1$, $T$ sigue una distribución t no central con $n - 2$ grados de libertad y parámetro de no centralidad $\delta$. Podemos usar esto para obtener una respuesta (levemente) más precisa:
+
+```{r 11-lm-power-t}
+power_t <- function(n) {
+  delta  <- sqrt(n) * sigma_x * beta1 / sigma
+  t_crit <- qt(1 - alpha / 2, df = n - 2)
+  1 - pt(t_crit, df = n - 2, ncp = delta) +
+    pt(-t_crit, df = n - 2, ncp = delta)
+}
+
+uniroot(\(n) power_t(n) - power, interval = c(10, 1000))$root
+```
+
+La diferencia es pequeña para tamaños de muestra moderados, pero importa en muestras pequeñas.
+:::
+
+### Solución basada en simulaciones
+
+Ahora, hagamos lo mismo usando simulaciones. El procedimiento es el mismo que en el Ejemplo 2, pero en lugar de calcular la estadística de prueba a mano, ajustamos el modelo con `lm()` y usamos el valor p que reporta. Para un valor dado de $n$, nosotros:
+
+1. Simulamos $x$ e $y$ bajo la alternativa, es decir, con $\beta_1 = 2$.
+
+2. Ajustamos el modelo de regresión lineal y extraemos el valor p de $\hat\beta_1$ (que prueba $H_0: \beta_1 = 0$).
+
+3. Rechazamos si el valor p es menor que $\alpha$, y almacenamos el resultado.
+
+4. Repetimos los pasos 1-3 muchas veces. La proporción de rechazos es el poder estimado.
+
+```{r 11-lm-power-sims, cache=TRUE}
+nsims <- 5000
+
+# Pasos 1-3: Simular los datos bajo H1, ajustar el modelo y probar
+sim_lm <- function(n, b1 = beta1) {
+
+  # Generando los datos (el intercepto es irrelevante para el poder)
+  x <- rnorm(n, sd = sigma_x)
+  y <- 1 + b1 * x + rnorm(n, sd = sigma)
+
+  # Ajustando el modelo y extrayendo el valor p
+  pval <- summary(lm(y ~ x))$coefficients["x", "Pr(>|t|)"]
+
+  # ¿Aceptar o rechazar?
+  pval < alpha
+
+}
+
+# Paso 4: Para un arreglo de n, simular múltiples experimentos
+n_seq <- seq(from = 150, to = 250, by = 10)
+
+set.seed(331)
+simulations_lm <- data.frame(
+  size  = n_seq,
+  power = sapply(n_seq, \(n) mean(replicate(nsims, sim_lm(n))))
+)
+
+# Agregando el poder analítico para comparar
+simulations_lm$power_analytic <- power_analytic(n_seq)
+simulations_lm
+```
+
+Pongamos ambos en la misma figura. La línea discontinua es la curva de poder analítica, y los puntos (con intervalos de confianza Monte Carlo al 95%) son las estimaciones basadas en simulaciones:
+
+```{r 11-lm-power-plot}
+simulations_lm$se <- with(simulations_lm, sqrt(power * (1 - power) / nsims))
+
+ggplot(simulations_lm, aes(x = size)) +
+  geom_function(fun = power_analytic, linetype = "dashed") +
+  geom_pointrange(aes(
+    y    = power,
+    ymin = power - 1.96 * se,
+    ymax = power + 1.96 * se
+  )) +
+  geom_hline(yintercept = power, color = "gray") +
+  geom_vline(xintercept = n_analytic, color = "gray") +
+  labs(x = "Tamaño de muestra (n)", y = "Poder")
+```
+
+Las simulaciones concuerdan con la solución analítica: el poder estimado cruza 0.8 alrededor de `r ceiling(n_analytic)`. Las pequeñas desviaciones entre los puntos y la curva son mayormente error Monte Carlo, que se reduce al aumentar `nsims`. Que los puntos queden levemente bajo la curva también es consistente con la nota anterior: la aproximación normal sobrestima levemente el poder porque ignora que $\sigma$ es estimado.
+
+Una buena verificación al hacer análisis de poder basados en simulaciones es confirmar que la prueba tiene el tamaño correcto, es decir, que si simulamos bajo la **nula**, rechazamos aproximadamente una proporción $\alpha$ de las veces:
+
+```{r 11-lm-size-sims, cache=TRUE}
+set.seed(4421)
+mean(replicate(nsims, sim_lm(n = 200, b1 = 0)))
+```
+
+La ventaja del enfoque basado en simulaciones es que se extiende a cualquier modelo con poco esfuerzo. Por ejemplo, si el resultado fuera binario, solo necesitaríamos cambiar el proceso generador de datos en `sim_lm()` para obtener $y$ de una distribución Bernoulli y reemplazar `lm()` por `glm(..., family = binomial())`; derivar el poder analítico para una regresión logística, en cambio, es considerablemente más difícil.

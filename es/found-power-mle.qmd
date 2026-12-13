@@ -1,0 +1,196 @@
+---
+date-modified: 2026-12-13
+description: "Poder y tamaño de muestra para estimadores de máxima verosimilitud: la fórmula general basada en la información de Fisher, con ejemplos para regresión lineal y logística."
+---
+
+# Poder y tamaño de muestra para estimadores de máxima verosimilitud
+
+::: {.callout-warning}
+## Nota de Traducción
+Esta versión del capítulo fue traducida de manera automática utilizando IA. El capítulo aún no ha sido revisado por un humano.
+:::
+
+```{r}
+#| include: false
+# Parámetros del Ejemplo 3
+beta1   <- 2
+sigma   <- 10
+sigma_x <- 1
+alpha   <- 0.05
+power   <- 0.8
+nsims   <- 5000
+
+n_analytic <- (qnorm(1 - alpha / 2) + qnorm(power))^2 * sigma^2 /
+  (beta1^2 * sigma_x^2)
+```
+
+
+Los Ejemplos 1 y 3 comparten la misma estructura: un estimador que se distribuye (aproximadamente) normal, una estadística de prueba de tipo Wald y una región de rechazo definida por los cuantiles de la normal estándar. Podemos generalizar esto a cualquier parámetro estimado por máxima verosimilitud. Sea $\theta$ un parámetro escalar y consideremos las hipótesis
+
+$$
+H_0: \theta = 0 \quad\text{vs}\quad H_1: \theta = \theta_0
+$$
+
+donde $\theta_0$ es el verdadero valor del parámetro bajo la alternativa. Como en los ejemplos anteriores, debemos escoger un valor específico para $\theta_0$, idealmente uno informado por estudios previos.
+
+## La estadística de prueba
+
+De la teoría de máxima verosimilitud, con $n$ observaciones independientes, el estimador de máxima verosimilitud (EMV) $\hat\theta$ es aproximadamente normal, centrado en el verdadero valor del parámetro, y con varianza
+
+$$
+\hat\sigma^2 = n^{-1} I(\theta_0)^{-1},\quad I(\theta) = -\mathbb{E}\left[\frac{\partial^2}{\partial\theta^2}\log f(y_i;\theta)\right]
+$$
+
+donde $I(\theta)$ es la información de Fisher de una sola observación. Como $\hat\theta$ está centrado en $\theta_0$ bajo $H_1$, la información se evalúa en $\theta_0$. La estadística de prueba para la hipótesis nula es $t_n = \hat\theta/\hat\sigma$, que, bajo $H_1$, está centrada en $\theta_0/\hat\sigma$, **no** en cero: $(\hat\theta - \theta_0)/\hat\sigma \sim \text{N}(0, 1)$.
+
+## La función de poder
+
+Para una prueba de dos colas con error tipo I $\alpha$, rechazamos la nula si $t_n$ cae en la región de rechazo $R = \left\{t_n < Z_{\alpha/2}\right\} \cup \left\{t_n > Z_{1-\alpha/2}\right\}$. El error tipo II es la probabilidad de no rechazar la nula cuando la alternativa es verdadera:
+
+$$
+\begin{aligned}
+\beta(\theta_0) & = \Pr{\left(t_n \notin R \;\middle|\; H_1 \text{ es verdadera}\right)} \\
+& = \Pr{\left(t_n \in \left[Z_{\alpha/2}, Z_{1-\alpha/2}\right] \;\middle|\; H_1 \text{ es verdadera}\right)} \\
+& = 1 - \Pr{\left(t_n \notin \left[Z_{\alpha/2}, Z_{1-\alpha/2}\right] \;\middle|\; H_1 \text{ es verdadera}\right)} \\
+& = 1 - \left[\Pr{\left(t_n < Z_{\alpha/2} \;\middle|\; H_1\right)} + \Pr{\left(t_n > Z_{1-\alpha/2} \;\middle|\; H_1\right)}\right] \\
+& = 1 - \left[\Pr{\left(\frac{\hat\theta - \theta_0}{\hat\sigma} < Z_{\alpha/2} - \frac{\theta_0}{\hat\sigma} \;\middle|\; H_1\right)} + \Pr{\left(\frac{\hat\theta - \theta_0}{\hat\sigma} > Z_{1-\alpha/2} - \frac{\theta_0}{\hat\sigma} \;\middle|\; H_1\right)}\right] \\
+& = 1 - \left[\Phi\left(Z_{\alpha/2} - \frac{\theta_0}{\hat\sigma}\right) + 1 - \Phi\left(Z_{1-\alpha/2} - \frac{\theta_0}{\hat\sigma}\right)\right] \\
+& = 1 - \left[\Phi\left(Z_{\alpha/2} - \frac{\theta_0}{\hat\sigma}\right) + \Phi\left(\frac{\theta_0}{\hat\sigma} - Z_{1-\alpha/2}\right)\right]
+\end{aligned}
+$$
+
+donde el último paso sigue de la simetría de la distribución normal, $1 - \Phi(a) = \Phi(-a)$. Entonces, el poder es
+
+$$
+1 - \beta(\theta_0) = \Phi\left(Z_{\alpha/2} - \frac{\theta_0}{\hat\sigma}\right) + \Phi\left(\frac{\theta_0}{\hat\sigma} - Z_{1-\alpha/2}\right)
+$$
+
+Como verificación, con $\theta_0 = 0$ el poder es igual a $\alpha/2 + \alpha/2 = \alpha$. El primer término es la probabilidad de rechazar porque $t_n$ es "demasiado negativa"; para valores grandes de $\theta_0/\hat\sigma$, tiende a cero, por lo que
+
+$$
+1 - \beta \approx \Phi\left(\frac{\theta_0}{\hat\sigma} - Z_{1-\alpha/2}\right)
+$$
+
+(Si $\theta_0 < 0$, el segundo término es el que desaparece, y la misma derivación aplica con $|\theta_0|$ en lugar de $\theta_0$.)
+
+## El tamaño de muestra requerido
+
+Tomando la inversa de la cdf a ambos lados y usando $1/\hat\sigma^2 = n I(\theta_0)$:
+
+$$
+\begin{aligned}
+Z_{1-\beta} & \approx \frac{\theta_0}{\hat\sigma} - Z_{1-\alpha/2} \\
+Z_{1-\alpha/2} + Z_{1-\beta} & \approx \frac{\theta_0}{\hat\sigma} \\
+\frac{\left(Z_{1-\alpha/2} + Z_{1-\beta}\right)^2}{\theta_0^2} & = n I(\theta_0)
+\end{aligned}
+$$
+
+Observa que el cuantil para el error tipo II es $Z_{1-\beta}$, no $Z_{1-\beta/2}$, ya que solo una cola importa bajo la alternativa. Despejando $n$, obtenemos el tamaño de muestra requerido, que redondeamos hacia arriba al siguiente entero:
+
+$$
+\boxed{n^* = \frac{\left(Z_{1-\alpha/2} + Z_{1-\beta}\right)^2}{I(\theta_0)\, \theta_0^2}}
+$$
+
+La fórmula es intuitiva: mientras mayor sea el tamaño del efecto $\theta_0$ o la información que cada observación aporta sobre el parámetro, menos observaciones necesitamos. Cuando el modelo tiene más de un parámetro, como en la mayoría de los modelos de regresión, y estamos probando el $k$-ésimo, $I(\theta_0)^{-1}$ se reemplaza por el $k$-ésimo elemento de la diagonal de la inversa de la matriz de información, $\left[I(\theta_0)^{-1}\right]_{kk}$. Esto da cuenta de la información que se pierde al tener que estimar los demás parámetros.
+
+Escribamos las funciones de poder y tamaño de muestra en R:
+
+```{r 11-mle-power-fun}
+# Tamaño de muestra requerido para H0: theta = 0 vs H1: theta = theta0
+# info: información de Fisher de una sola observación (o 1/[I^{-1}]_kk)
+n_mle <- function(
+  theta0,
+  info,
+  alpha = 0.05,
+  power = 0.8
+) {
+  (qnorm(1 - alpha / 2) + qnorm(power))^2 / (theta0^2 * info)
+}
+
+# Poder para un tamaño de muestra dado (ambas colas)
+power_mle <- function(
+  n,
+  theta0,
+  info,
+  alpha = 0.05
+) {
+  sigma_hat <- 1 / sqrt(n * info)
+  pnorm(qnorm(alpha / 2) - theta0 / sigma_hat) +
+    1 - pnorm(qnorm(1 - alpha / 2) - theta0 / sigma_hat)
+}
+```
+
+## El Ejemplo 3 revisitado
+
+El modelo de regresión lineal del Ejemplo 3 es un caso particular. Con errores normales, MCO es el EMV, y la información de Fisher de una sola observación para $\beta_1$ es $\sigma_x^2/\sigma^2$ (la inversa de la varianza por observación de $\hat\beta_1$ que usamos antes). Al reemplazarla en la fórmula general, obtenemos exactamente el mismo tamaño de muestra:
+
+```{r 11-mle-lm}
+n_mle(theta0 = beta1, info = sigma_x^2 / sigma^2)
+n_analytic
+```
+
+## Ejemplo 4: Poder para un coeficiente de regresión logística
+
+Al final del Ejemplo 3, mencionamos que derivar el poder para una regresión logística es más difícil que para una regresión lineal. Con la fórmula general, lo único que necesitamos es la información de Fisher. Consideremos el modelo
+
+$$
+\text{logit}\left(\Pr{(y_i = 1)}\right) = \beta_0 + \beta_1 x_i,\quad x_i \sim \text{N}(0, 1)
+$$
+
+con $(\beta_0, \beta_1) = (-1, 0.3)$, y supongamos que queremos probar $H_0: \beta_1 = 0$. La matriz de información de una sola observación para la regresión logística es
+
+$$
+I(\beta) = \mathbb{E}\left[p_i(1 - p_i)\, \mathbf{x}_i\mathbf{x}_i^{\text{T}}\right],\quad p_i = \text{logit}^{-1}(\beta_0 + \beta_1 x_i),\quad \mathbf{x}_i = (1, x_i)^{\text{T}}
+$$
+
+Esta esperanza no tiene forma cerrada, pero podemos aproximarla obteniendo muchos valores de $x$ (integración Monte Carlo). Como el modelo tiene dos parámetros, usamos el segundo elemento de la diagonal de la inversa de la matriz de información:
+
+```{r 11-mle-logit}
+b0 <- -1
+b1 <- 0.3
+
+# Aproximando la matriz de información mediante integración Monte Carlo
+set.seed(1)
+x_mc <- rnorm(1e6)
+p_mc <- plogis(b0 + b1 * x_mc)
+X_mc <- cbind(1, x_mc)
+info_mat <- crossprod(X_mc * sqrt(p_mc * (1 - p_mc))) / length(x_mc)
+
+# Información para beta1, considerando la estimación de beta0
+info_b1 <- 1 / solve(info_mat)[2, 2]
+
+n_logit <- n_mle(theta0 = b1, info = info_b1)
+n_logit
+```
+
+Así, necesitamos alrededor de `r ceiling(n_logit)` observaciones para detectar el efecto con un poder de 80%. Verifiquémoslo mediante simulaciones, siguiendo los mismos pasos que antes, pero con `glm()` en lugar de `lm()`:
+
+```{r 11-mle-logit-sims, cache=TRUE}
+sim_logit <- function(n) {
+
+  # Generando los datos bajo H1
+  x <- rnorm(n)
+  y <- rbinom(n, size = 1, prob = plogis(b0 + b1 * x))
+
+  # Ajustando el modelo y probando H0: beta1 = 0
+  fit  <- glm(y ~ x, family = binomial())
+  pval <- summary(fit)$coefficients["x", "Pr(>|z|)"]
+
+  pval < alpha
+
+}
+
+set.seed(5512)
+power_sim_logit <- mean(replicate(nsims, sim_logit(ceiling(n_logit))))
+
+c(
+  analytic   = power_mle(ceiling(n_logit), theta0 = b1, info = info_b1),
+  simulation = power_sim_logit
+)
+```
+
+El poder simulado está cerca del objetivo de 80%; la diferencia restante refleja el error Monte Carlo y el hecho de que la aproximación normal del EMV es, después de todo, una aproximación.
+
+::: {.callout-note}
+El mismo razonamiento aplica a los modelos de redes. Por ejemplo, como se muestra en el capítulo de ERGMs (@sec-mcmle-gradient-hessian), la matriz de información de un ERGM es la matriz de varianzas y covarianzas de los estadísticos suficientes bajo el modelo. Si estuviéramos planeando un estudio con $n$ redes independientes del mismo tamaño (por ejemplo, una red ego por participante) y un ERGM conjunto, podríamos aproximar $I(\theta_0)$ simulando redes bajo $\theta_0$, calculando la matriz de varianzas y covarianzas de sus estadísticos suficientes y reemplazándola en la fórmula anterior.
+:::
