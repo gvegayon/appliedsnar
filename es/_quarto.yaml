@@ -50,6 +50,7 @@ book:
         - found-bayes.qmd
         - found-markov-chains.qmd
         - found-power.qmd
+        - found-power-mle.qmd
     - part: "**Inferencia estadística**"
       chapters:
         - inf-behavior.qmd
